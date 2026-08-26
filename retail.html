@@ -496,6 +496,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
 <script>
   const firebaseConfig = {
     apiKey: "AIzaSyCIU2hoNW-WgsiOsFQTOtUSwgHoeb2NqrM",
@@ -508,6 +509,13 @@
   };
   firebase.initializeApp(firebaseConfig);
   const nmDb = firebase.firestore();
+  const nmAuth = firebase.auth();
+  // Login guard: without authentication this page cannot be used.
+  nmAuth.onAuthStateChanged(user => {
+    if (!user) {
+      window.location.replace('login.html');
+    }
+  });
 </script>
 </head>
 <body>
