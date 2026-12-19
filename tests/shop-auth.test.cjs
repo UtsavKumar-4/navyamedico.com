@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
 const vm=require('node:vm');
-const user={uid:'alice',email:'alice@example.com',displayName:'Alice'};
+const user={uid:'alice',email:'alice@example.com',displayName:'Alice',emailVerified:true};
 const orderId='NM12345678901234567890';
 function fixture(file){
   const html=fs.readFileSync(path.join(__dirname,'..',file),'utf8'),elements=new Map(),subscriptions=[],writes=[],reads=[],redirects=[];
@@ -42,7 +42,11 @@ function fixture(file){
   const snapshot=(value,fromCache=false)=>({exists:true,metadata:{fromCache},data:()=>({value})});
   const addItem=()=>vm.runInContext("cart.p1={id:'p1',name:'Sample',pack:'10',price:2500,qty:1};renderCart()",context);
   function ready(){
-    const cat=active().find(x=>x.key.endsWith('/catalog')),set=active().find(x=>x.key.endsWith('/settings'));
+    if(file==='wholesale.html'){
+      const permission=active().find(x=>x.key==='wholesale_access/alice');
+      if(permission&&!active().some(x=>x.key.endsWith('/wholesale_catalog')))permission.next({exists:true,metadata:{fromCache:false},data:()=>({approved:true,email:user.email})});
+    }
+    const cat=active().find(x=>(x.key.endsWith('/catalog')||x.key.endsWith('/wholesale_catalog'))||x.key.endsWith('/wholesale_catalog')),set=active().find(x=>x.key.endsWith('/settings'));
     cat.next(snapshot([{id:'p1',name:'Sample',category:'otc',pack:'10',mrp:2500,stock:10}]));
     set.next(snapshot({upiId:'store@upi'}));
     addItem();
@@ -55,8 +59,8 @@ for(const file of ['retail.html','wholesale.html']){
     const f=fixture(file);
     await f.click('placeOrderBtn');
     assert.equal(f.writes.length,0);
-    f.emit(null);assert.equal(f.active().length,0);assert.equal(f.redirects.at(-1),'login.html');assert.equal(f.body.style.visibility,'hidden');
-    f.emit(user);assert.equal(f.active().length,2);
+    f.emit(null);assert.equal(f.active().length,0);assert.equal(f.redirects.at(-1),file==='wholesale.html'?'wholesale-access.html':'login.html');assert.equal(f.body.style.visibility,'hidden');
+    f.emit(user);assert.equal(f.active().length,file==='wholesale.html'?1:2);
     f.active()[0].next(f.snapshot([{id:'p1',name:'Cached',category:'otc',mrp:2500}],true));
     assert.equal(f.el('placeOrderBtn').disabled,true);
     await f.click('placeOrderBtn');assert.equal(f.writes.length,0);
@@ -88,7 +92,7 @@ for(const file of ['retail.html','wholesale.html']){
     f.click('trackLookupBtn');await new Promise(r=>setImmediate(r));
     assert.match(f.el('trackResult').innerHTML,/No order found/);
     assert.equal(f.reads[0].opts.source,'server');
-    f.active().find(x=>x.key.endsWith('/catalog')).next(f.snapshot([{id:'p1',name:'Sample',category:'otc',mrp:3000,stock:10}]));
+    f.active().find(x=>(x.key.endsWith('/catalog')||x.key.endsWith('/wholesale_catalog'))).next(f.snapshot([{id:'p1',name:'Sample',category:'otc',mrp:3000,stock:10}]));
     f.el('custPhone').value='9999999999';
     await f.click('placeOrderBtn');assert.equal(f.writes.length,0);
   });
@@ -99,7 +103,7 @@ for(const file of ['retail.html','wholesale.html']){
   const f=fixture(file);f.emit(user);f.ready();
   f.el('custPhone').value='abcdefghi';f.el('custAddress').value='Pickup';await f.click('placeOrderBtn');assert.equal(f.writes.length,0);
   f.el('custPhone').value='9999999999';f.el('custAddress').value='';await f.click('placeOrderBtn');assert.equal(f.writes.length,0);
-  f.el('custAddress').value='Pickup';const cat=f.active().find(x=>x.key.endsWith('/catalog'));
+  f.el('custAddress').value='Pickup';const cat=f.active().find(x=>(x.key.endsWith('/catalog')||x.key.endsWith('/wholesale_catalog')));
   const product={id:'p1',name:'Sample',category:'otc',pack:'10',mrp:2500,stock:10};
   for(const patch of [{expiry:'2000-01'},{stock:null},{stock:0},{name:'Changed'},{pack:'20'}]){
    cat.next(f.snapshot([{...product,...patch}]));await f.click('placeOrderBtn');assert.equal(f.writes.length,0);
@@ -107,3 +111,17 @@ for(const file of ['retail.html','wholesale.html']){
   cat.next(f.snapshot([product]));await f.click('placeOrderBtn');assert.equal(f.writes.length,1);
  });
 }
+
+test('wholesale denies nonapproved user and cached approval; revocation clears cart and listeners',async()=>{
+ const f=fixture('wholesale.html');f.emit(user);
+ const approval=f.active()[0];assert.equal(approval.key,'wholesale_access/alice');
+ approval.next({exists:true,metadata:{fromCache:true},data:()=>({approved:true,email:user.email})});
+ assert.equal(f.active().length,1);assert.equal(f.body.style.visibility,'hidden');
+ approval.next({exists:true,metadata:{fromCache:false},data:()=>({approved:false,email:user.email})});
+ assert.equal(f.active().length,0);assert.equal(f.redirects.at(-1),'wholesale-access.html');
+ f.emit(user);f.ready();assert.equal(f.active().length,3);
+ const current=f.active().find(x=>x.key==='wholesale_access/alice');
+ current.next({exists:false,metadata:{fromCache:false}});
+ assert.equal(f.active().length,0);assert.equal(f.body.style.visibility,'hidden');
+ await f.click('placeOrderBtn');assert.equal(f.writes.length,0);
+});

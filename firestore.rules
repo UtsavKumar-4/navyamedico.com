@@ -10,6 +10,33 @@ service cloud.firestore {
         && request.auth.token.get('email_verified', false) == true
         && request.auth.token.get('email', '') == 'navyamedico2020@gmail.com';
     }
+    function wholesaleApproved() {
+      return signedIn()
+        && request.auth.token.get('email_verified', false) == true
+        && dealerRecordMatches(request.auth.uid, request.auth.token.get('email', ''));
+    }
+    function dealerRecordMatches(uid, email) {
+      let access = get(/databases/$(database)/documents/wholesale_access/$(uid)).data;
+      return access.approved == true && access.email == email;
+    }
+    match /wholesale_access/{uid} {
+      allow get: if isAdmin() || (signedIn() && request.auth.uid == uid);
+      allow list: if isAdmin();
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasAll(['approved','email'])
+        && request.resource.data.keys().hasOnly(['approved','email'])
+        && request.resource.data.approved is bool
+        && request.resource.data.email is string
+        && request.resource.data.email.size() > 0 && request.resource.data.email.size() <= 254;
+      allow delete: if isAdmin();
+    }
+    match /navya_medico/wholesale_catalog {
+      allow get: if isAdmin() || wholesaleApproved();
+      allow create, update: if isAdmin() && sharedShape(request.resource.data)
+        && request.resource.data.value is list
+        && request.resource.data.value.size() <= 5000;
+      allow delete, list: if false;
+    }
     function owned(data) {
       return signedIn() && data.get('userId', '') == request.auth.uid;
     }
@@ -74,9 +101,8 @@ service cloud.firestore {
     // Prices, stock and actual payment are NOT authoritative in client-submitted requests.
     // Human verification or a trusted backend is required before fulfillment.
     function validOrder(id, d) {
-      return d.keys().hasAll(['id','userId','store','items','total','name','phone',
-          'address','payMethod','paymentStatus','status','createdAt'])
-        && d.keys().hasOnly(['id','userId','store','items','total','name','phone',
+      // Every allowed field is also required by the value checks below.
+      return d.keys().hasOnly(['id','userId','store','items','total','name','phone',
           'address','payMethod','paymentStatus','status','createdAt'])
         && d.id == id && id.matches('NM[A-Za-z0-9]{20}')
         && owned(d)
@@ -95,7 +121,7 @@ service cloud.firestore {
     }
     match /orders/{orderId} {
       allow get, list: if isAdmin() || owned(resource.data);
-      allow create: if signedIn() && validOrder(orderId, request.resource.data);
+      allow create: if signedIn() && (request.resource.data.store == "retail" || wholesaleApproved()) && validOrder(orderId, request.resource.data);
       allow update: if isAdmin()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
         && request.resource.data.status in ['Placed','Confirmed','Packed','Out for Delivery','Delivered','Cancelled'];

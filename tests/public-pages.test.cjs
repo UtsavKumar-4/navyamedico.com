@@ -5,12 +5,12 @@ const vm=require('node:vm');
 function fixture(file){
  const html=fs.readFileSync(file,'utf8'), nodes=new Map(), redirects=[];
  const el=id=>{if(!nodes.has(id))nodes.set(id,{value:'',textContent:'',innerHTML:'',disabled:false,hidden:false,classList:{toggle(){}},handlers:{},addEventListener(k,fn){this.handlers[k]=fn},checkValidity(){return true}});return nodes.get(id)};
- let observer;
+ let observer, response={exists:false,metadata:{fromCache:false}};
  const auth={onAuthStateChanged(fn){observer=fn},signInWithEmailAndPassword:async()=>{},createUserWithEmailAndPassword:async()=>{},signInWithPopup:async()=>{},sendPasswordResetEmail:async()=>{}};
  const authFactory=()=>auth;authFactory.GoogleAuthProvider=function(){};
- const ctx=vm.createContext({document:{getElementById:el},firebase:{apps:[],initializeApp(){},auth:authFactory},location:{replace:url=>redirects.push(url)},alert(){}});
+ const ctx=vm.createContext({document:{getElementById:el},firebase:{apps:[],initializeApp(){},auth:authFactory,firestore:()=>({collection:()=>({doc:()=>({get:async()=>response})})})},location:{replace:url=>redirects.push(url)},alert(){}});
  for(const [,script] of html.matchAll(/<script>([\s\S]*?)<\/script>/g))vm.runInContext(script,ctx);
- return {el,auth,emit:user=>observer(user),redirects};
+ return {el,auth,emit:user=>{auth.currentUser=user;return observer(user)},redirects,setResponse:v=>{response=v;}};
 }
 test('homepage displays hostile account name only as text',()=>{
  const f=fixture('index.html'),name='<img src=x onerror=alert(1)>';f.emit({displayName:name});
@@ -28,4 +28,16 @@ test('login switch works immediately, reset is neutral and duplicate requests ar
 test('dashboard gates account and clears identity on logout',()=>{
  const f=fixture('dashboard.html');f.emit({email:'sample@example.com'});assert.equal(f.el('accountMain').hidden,false);
  f.emit(null);assert.equal(f.el('accountMain').hidden,true);assert.equal(f.el('userEmail').textContent,'');assert.equal(f.redirects.at(-1),'login.html');
+});
+
+test('wholesale access page has no signup; only approved verified account redirects',async()=>{
+ const f=fixture('wholesale-access.html'),u={uid:'dealer',email:'dealer@example.com',emailVerified:true};
+ await f.emit(null);assert.equal(f.el('dealerLogin').hidden,false);
+ await f.emit({...u,emailVerified:false});assert.match(f.el('message').textContent,/Verify your email/);
+ await f.emit(u);assert.match(f.el('message').textContent,/not approved/);
+ f.setResponse({exists:true,metadata:{fromCache:true},data:()=>({email:u.email,approved:true})});
+ await f.emit(u);assert.equal(f.redirects.length,0);
+ f.setResponse({exists:true,metadata:{fromCache:false},data:()=>({email:u.email,approved:true})});
+ await f.emit(u);assert.equal(f.redirects.at(-1),'wholesale.html');
+ const html=fs.readFileSync('wholesale-access.html','utf8');assert.ok(!html.includes('createUserWithEmailAndPassword'));
 });

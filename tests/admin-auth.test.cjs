@@ -26,7 +26,7 @@ function fixture() {
     doc:id=>ref(key+'/'+id),orderBy:()=>ref(key),
     onSnapshot(options,next,error){assert.equal(options.includeMetadataChanges,true);
       const sub={key,next,error,closed:false};listeners.push(sub);return ()=>{sub.closed=true};},
-    set:async value=>writes.push({key,value}),update:async value=>writes.push({key,value})
+    set:async value=>writes.push({key,value}),update:async value=>writes.push({key,value}),delete:async()=>writes.push({key,deleted:true})
   };}
   let observer;
   const auth = {currentUser:null,onIdTokenChanged(fn){observer=fn;},
@@ -54,9 +54,9 @@ test('unauthorized and insufficient claims never attach Firestore listeners or w
 });
 test('verified claimed admin attaches once; ignores cached state; writes after server snapshots; logout clears and detaches',async()=>{
   const f=fixture(),u=user();await f.emit(u);
-  assert.equal(f.active().length,3);assert.equal(f.el('adminMain').style.display,'block');
-  await f.emit(u);assert.equal(f.listeners.length,3);
-  const [catalog,settings,orders]=f.active();
+  assert.equal(f.active().length,4);assert.equal(f.el('adminMain').style.display,'block');
+  await f.emit(u);assert.equal(f.listeners.length,4);
+  const [catalog,wholesale,settings,orders]=f.active();
   settings.next(f.snapshot({upiId:'cached'},true));await f.click('saveUpiBtn');
   assert.equal(f.writes.length,0);assert.equal(f.el('upiIdInput').value,'');
   catalog.next(f.snapshot([{id:'p1',name:'<img src=x>',mrp:10,stock:10}]));
@@ -82,7 +82,7 @@ test('email verification and claim refresh',async()=>{
   const u=user({emailVerified:false,sendEmailVerification:async()=>{sent++},reload:async()=>{u.emailVerified=true},getIdToken:async force=>{assert.equal(force,true);refreshed++}});
   await f.emit(u);await f.click('sendVerificationBtn');assert.equal(sent,1);
   assert.equal(f.active().length,0);await f.click('refreshAccessBtn');assert.equal(refreshed,1);
-  assert.equal(f.active().length,3);
+  assert.equal(f.active().length,4);
 });
 test('revoked claim and Firestore errors clear access',async()=>{
   const f=fixture(),u=user();await f.emit(u);
@@ -100,7 +100,7 @@ test('pending token result after logout cannot reopen dashboard',async()=>{
 
 test('admin cached snapshot revokes write readiness and invalid stock is rejected',async()=>{
  const f=fixture();await f.emit(user());
- const [catalog,settings]=f.active();
+ const [catalog,wholesale,settings]=f.active();
  settings.next(f.snapshot({upiId:'store@upi'}));
  settings.next(f.snapshot({upiId:'store@upi'},true));
  await f.click('saveUpiBtn');assert.equal(f.writes.length,0);
@@ -112,4 +112,15 @@ test('admin rejects concurrent shared document changes',async()=>{
  catalog.next({exists:true,metadata:{fromCache:false},data:()=>({value:[],updatedAt:2})});
  f.el('medName').value='Sample';f.el('medMrp').value='500';await f.submit('medForm');
  assert.equal(f.writes.length,0);
+});
+
+test('admin can approve and revoke dealer, and separate wholesale catalogue writes',async()=>{
+ const f=fixture();await f.emit(user());const wholesale=f.active().find(x=>x.key.endsWith('/wholesale_catalog'));
+ wholesale.next(f.snapshot([]));f.el('catalogMode').handlers.change({target:{value:'wholesale_catalog'}});
+ f.el('medName').value='Wholesale product';f.el('medMrp').value='500';await f.submit('medForm');
+ assert.equal(f.writes[0].key,'navya_medico/wholesale_catalog');
+ f.el('dealerUid').value='dealer123';f.el('dealerEmail').value='dealer@example.com';await f.click('approveDealerBtn');
+ assert.equal(f.writes[1].key,'wholesale_access/dealer123');assert.equal(f.writes[1].value.approved,true);
+ await f.click('revokeDealerBtn');assert.equal(f.writes[2].deleted,true);
+ await f.emit(null);await f.click('approveDealerBtn');assert.equal(f.writes.length,3);
 });

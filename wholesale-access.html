@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Wholesale access — Navya Medico</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--pine:#16342A;--pine-light:#2B5940;--paper:#F6F5EF;--amber:#D98A2B;--ink:#1C1E1B;--ink-soft:#4A4D46;--foil-line:#C9D4C4;--white:#FFFDF9}
+*{box-sizing:border-box;margin:0;padding:0}body{min-height:100vh;background:var(--paper);font-family:Inter,sans-serif;color:var(--ink);display:grid;place-items:center;padding:24px}.auth-card{width:min(100%,430px);background:var(--white);border:1px solid var(--foil-line);border-radius:20px;padding:30px;box-shadow:0 20px 45px -30px rgba(22,52,42,.45)}.brand{display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:24px;text-decoration:none;color:inherit}.rx{width:42px;height:42px;border-radius:50%;background:var(--pine);color:#fff;display:grid;place-items:center;font-family:Fraunces,serif;font-weight:700;font-size:20px}.brand b{font-family:Fraunces,serif;font-size:22px;color:var(--pine);display:block}.brand small{color:var(--ink-soft)}h1{text-align:center;font-family:Fraunces,serif;color:var(--pine);font-size:29px;margin-bottom:6px}#subtitle{text-align:center;color:var(--ink-soft);font-size:13px;margin-bottom:22px}.tabs{display:grid;grid-template-columns:1fr 1fr;background:#eceee8;border-radius:10px;padding:4px;margin-bottom:18px}.tabs button{border:0;background:transparent;padding:10px;border-radius:7px;font-weight:600;cursor:pointer}.tabs button.active{background:#fff;color:var(--pine);box-shadow:0 1px 4px rgba(0,0,0,.08)}label{display:block;font-size:12px;font-weight:700;margin:12px 0 6px}input{width:100%;padding:13px;border:1px solid var(--foil-line);border-radius:10px;font:inherit;background:#fff}input:focus{outline:2px solid rgba(43,89,64,.22);border-color:var(--pine-light)}.primary,.google{width:100%;border:0;border-radius:10px;padding:13px;font:600 14px Inter,sans-serif;cursor:pointer;margin-top:18px}.primary{background:var(--pine);color:#fff}.primary:hover{background:var(--pine-light)}.divider{display:flex;align-items:center;gap:10px;color:#8a8c85;font-size:12px;margin:18px 0}.divider:before,.divider:after{content:"";height:1px;background:var(--foil-line);flex:1}.google{margin-top:0;background:#fff;border:1px solid var(--foil-line);color:#333}.google:hover{background:#fafafa}.google span{font-size:18px;margin-right:7px}.forgot{display:block;text-align:right;margin-top:10px;font-size:12px;color:var(--pine-light);cursor:pointer}.message{min-height:20px;text-align:center;font-size:12.5px;margin-top:14px}.error{color:#b54d1b}.success{color:#25734b}.switch{text-align:center;color:var(--ink-soft);font-size:12px;margin-top:18px}.hidden{display:none}.back{display:block;text-align:center;margin-top:20px;font-size:12px;color:var(--ink-soft);text-decoration:none}
+</style>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script></head>
+<body><div class="auth-card">
+<a class="brand" href="index.html"><span class="rx">℞</span><span><b>Navya Medico</b><small>Approved wholesale buyers</small></span></a>
+<h1>Wholesale access</h1><p id="subtitle">For approved pharmacies, clinics and bulk buyers only.</p>
+<section style="padding:15px;border:1px solid var(--foil-line);border-radius:12px;margin-bottom:18px">
+<b>New wholesale buyer?</b><p style="font-size:13px;margin:8px 0;line-height:1.6">Contact our shop with your business name, location and licence details where applicable. We will review your enquiry and provide access if approved.</p>
+<a href="https://wa.me/919199857464?text=Hello%20Navya%20Medico%2C%20I%20want%20to%20enquire%20about%20a%20wholesale%20account." style="color:var(--pine);font-weight:600">Enquire on WhatsApp</a><p style="margin-top:10px"><a href="tel:+919199857464" style="color:var(--pine)">Call +91 91998 57464</a></p>
+</section>
+<form id="dealerLogin" hidden>
+<label for="dealerEmail">Approved email / ID</label><input id="dealerEmail" type="email" autocomplete="username" required>
+<label for="dealerPassword">Password</label><input id="dealerPassword" type="password" autocomplete="current-password" required>
+<button class="primary" id="dealerSubmit" type="submit">Sign in</button>
+<button class="forgot" id="dealerReset" type="button">Set / reset password</button>
+</form>
+<div id="dealerActions" hidden>
+<p id="dealerIdentity" style="overflow-wrap:anywhere;font-size:13px"></p>
+<button class="primary" id="dealerVerify" type="button" hidden>Send verification email</button>
+<button class="primary" id="dealerRefresh" type="button">Check approval / verification</button>
+<button class="google" id="dealerSignOut" type="button">Sign out / switch account</button>
+</div>
+<div id="message" class="message" role="status" aria-live="polite">Checking account…</div>
+<a class="back" href="dashboard.html">← Customer dashboard</a><a class="back" href="index.html">Home</a>
+</div><script>
+const firebaseConfig={apiKey:"AIzaSyCIU2hoNW-WgsiOsFQTOtUSwgHoeb2NqrM",authDomain:"navya-medico.firebaseapp.com",projectId:"navya-medico",storageBucket:"navya-medico.firebasestorage.app",messagingSenderId:"168152319649",appId:"1:168152319649:web:79d3c8283d7ef48f5f52e0",measurementId:"G-LCEM6V9G76"};
+firebase.initializeApp(firebaseConfig);
+const auth=firebase.auth(),db=firebase.firestore(),el=id=>document.getElementById(id);
+let generation=0,busy=false;
+function message(s){el('message').textContent=s;}
+function lock(v){busy=v;for(const id of ['dealerSubmit','dealerReset','dealerVerify','dealerRefresh','dealerSignOut'])el(id).disabled=v;}
+async function check(user){
+ const n=++generation;
+ el('dealerLogin').hidden=!!user;el('dealerActions').hidden=!user;el('dealerIdentity').textContent=user?.email||'';
+ el('dealerVerify').hidden=!user||user.emailVerified;
+ if(!user){message('Sign in using the account approved by our shop.');return;}
+ if(!user.emailVerified){message('Verify your email, then select Check approval / verification.');return;}
+ message('Checking wholesale approval…');
+ try {
+  const snap=await db.collection('wholesale_access').doc(user.uid).get({source:'server'});
+  if(n!==generation||auth.currentUser!==user)return;
+  if(snap.metadata.fromCache||snap.metadata.hasPendingWrites){message('Reconnect to check access.');return;}
+  if(snap.exists&&snap.data().approved===true&&snap.data().email===user.email){location.replace('wholesale.html');return;}
+  message('This account is not approved for wholesale. Send an enquiry to our shop.');
+ } catch(err){if(n===generation)message('Unable to check approval. Try again.');}
+}
+el('dealerLogin').addEventListener('submit',async e=>{e.preventDefault();if(busy)return;lock(true);try{await auth.signInWithEmailAndPassword(el('dealerEmail').value.trim(),el('dealerPassword').value);}catch(e){message('Sign-in failed. Check your approved account or reset the password.');}finally{el('dealerPassword').value='';lock(false);}});
+el('dealerReset').onclick=async()=>{if(busy||!el('dealerEmail').checkValidity()||!el('dealerEmail').value.trim()){message('Enter your approved email first.');return;}lock(true);try{await auth.sendPasswordResetEmail(el('dealerEmail').value.trim());message('If this account exists, check its inbox for a password reset link.');}catch(e){message(e.code==='auth/user-not-found'?'If this account exists, check its inbox for a password reset link.':'Could not request a reset. Try again.');}finally{lock(false);}};
+el('dealerVerify').onclick=async()=>{if(busy||!auth.currentUser)return;lock(true);try{await auth.currentUser.sendEmailVerification();message('Check your inbox and verify your email.');}catch(e){message('Could not send verification email.');}finally{lock(false);}};
+el('dealerRefresh').onclick=async()=>{if(busy||!auth.currentUser)return;lock(true);try{const u=auth.currentUser;await u.reload();await u.getIdToken(true);if(auth.currentUser===u)await check(u);}catch(e){message('Could not refresh access.');}finally{lock(false);}};
+el('dealerSignOut').onclick=async()=>{if(busy)return;lock(true);++generation;try{await auth.signOut();}catch(e){message('Sign-out failed. Try again.');}finally{lock(false);}};
+auth.onAuthStateChanged(check,()=>message('Authentication unavailable. Reload to try again.'));
+</script></body></html>

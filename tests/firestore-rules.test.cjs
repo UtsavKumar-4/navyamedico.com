@@ -19,7 +19,7 @@ const settings=db=>doc(db,'navya_medico','settings');
 before(async()=>{
   env=await initializeTestEnvironment({projectId,firestore:{rules:fs.readFileSync('firestore.rules','utf8')}});
   alice=env.authenticatedContext('alice').firestore();
-  bob=env.authenticatedContext('bob').firestore();
+  bob=env.authenticatedContext('bob',{email:'bob@example.com',email_verified:true}).firestore();
   anon=env.unauthenticatedContext().firestore();
   admin=env.authenticatedContext('admin',eligible).firestore();
   wrong=env.authenticatedContext('wrong',{...eligible,email:'other@example.com'}).firestore();
@@ -32,6 +32,8 @@ before(async()=>{
     await setDoc(order(db,otherId),retail('bob',otherId));
     await setDoc(order(db,legacyId),{id:legacyId,phone:'9999999999',status:'Placed'});
     await setDoc(catalog(db),{value:[],updatedAt:Date.now()});
+    await setDoc(doc(db,'wholesale_access','bob'),{email:'bob@example.com',approved:true});
+    await setDoc(doc(db,'navya_medico','wholesale_catalog'),{value:[{name:'Private'}],updatedAt:Date.now()});
     await setDoc(settings(db),{value:{upiId:'store@upi'},updatedAt:Date.now()});
   });
 });
@@ -96,4 +98,29 @@ test('customers cannot overwrite/delete; admin can change status only',async()=>
   await assertFails(updateDoc(order(admin),{userId:'bob',status:'Delivered'}));
   await assertFails(updateDoc(order(admin),{paymentStatus:'Paid'}));
   await assertFails(deleteDoc(order(admin)));
+});
+
+test('wholesale catalogue and order creation require approved verified UID and exact email',async()=>{
+ const privateCatalog=db=>doc(db,'navya_medico','wholesale_catalog');
+ const approval=db=>doc(db,'wholesale_access','bob');
+ const wrongEmail=env.authenticatedContext('bob',{email:'changed@example.com',email_verified:true}).firestore();
+ const unverifiedDealer=env.authenticatedContext('bob',{email:'bob@example.com',email_verified:false}).firestore();
+ for(const db of [anon,alice,wrongEmail,unverifiedDealer])await assertFails(getDoc(privateCatalog(db)));
+ await assertSucceeds(getDoc(privateCatalog(bob)));await assertSucceeds(getDoc(privateCatalog(admin)));
+ await assertFails(getDoc(approval(alice)));await assertSucceeds(getDoc(approval(bob)));
+ await assertFails(setDoc(approval(bob),{approved:true,email:'bob@example.com'}));
+ await assertFails(setDoc(doc(alice,'wholesale_access','alice'),{approved:true,email:'alice@example.com'}));
+ await assertFails(setDoc(privateCatalog(bob),{value:[],updatedAt:Date.now()}));
+ const id='NM62345678901234567890';
+ const bulk=(uid)=>retail(uid,id,{store:'wholesale',total:2000,items:[{productId:'p1',name:'Sample',pack:'10',price:2000,qty:1}]});
+ await assertFails(setDoc(order(alice,id),bulk('alice')));
+ await assertFails(setDoc(order(wrongEmail,id),bulk('bob')));
+ await assertFails(setDoc(order(unverifiedDealer,id),bulk('bob')));
+ await assertSucceeds(setDoc(order(bob,id),bulk('bob')));
+ const fiveId='NM82345678901234567890';
+ await assertSucceeds(setDoc(order(bob,fiveId),{...bulk('bob'),id:fiveId,items:Array.from({length:5},(_,i)=>({productId:'p'+i,name:'Sample',pack:'10',price:500,qty:1})),total:2500}));
+ await assertSucceeds(deleteDoc(approval(admin)));
+ await assertFails(getDoc(privateCatalog(bob)));
+ const revokedId='NM72345678901234567890';
+ await assertFails(setDoc(order(bob,revokedId),{...bulk('bob'),id:revokedId}));
 });

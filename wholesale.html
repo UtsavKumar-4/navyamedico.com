@@ -727,7 +727,7 @@
   <div class="account-body">
     <div id="loginView">
       <p>Sign in with your Firebase account to view your orders.</p>
-      <a href="login.html" class="primary-btn">Sign in</a>
+      <a href="wholesale-access.html" class="primary-btn">Sign in</a>
     </div>
     <div id="accountView" style="display:none;">
       <div class="account-greeting">Logged in as <b id="accountEmailDisplay">—</b></div>
@@ -836,6 +836,7 @@
   let catalog = [];
   let settings = { upiId:'' };
   let sessionUser = null;
+  let permissionUnsub = null, permissionGeneration = 0;
   let dataUnsubs = [];
   let catalogReady = false, settingsReady = false, placingOrder = false;
   let lastOrderId = '';
@@ -911,7 +912,7 @@
       else { settingsReady = false; settings = {upiId:''}; }
       refreshCheckoutAccess(); updateUpiVisibility();
     };
-    dataUnsubs.push(nmDb.collection('navya_medico').doc('catalog').onSnapshot(
+    dataUnsubs.push(nmDb.collection('navya_medico').doc('wholesale_catalog').onSnapshot(
       {includeMetadataChanges:true}, doc => {
         if(!isActive(user)) return;
         if((doc.metadata.fromCache || doc.metadata.hasPendingWrites) || !doc.exists || !Array.isArray(doc.data().value)){ fail('catalog'); return; }
@@ -1408,6 +1409,8 @@
       document.getElementById('custName').value = sessionUser.displayName || '';
   }
   function cleanSession(){
+    ++permissionGeneration;
+    if(permissionUnsub){permissionUnsub();permissionUnsub=null;}
     sessionUser = null;
     catalogReady = settingsReady = placingOrder = false;
     ++trackVersion;
@@ -1428,7 +1431,7 @@
   document.getElementById('logoutBtn').addEventListener('click', async () => {
     signingOut = true;
     cleanSession();
-    try { await auth.signOut(); location.replace('login.html'); }
+    try { await auth.signOut(); location.replace('wholesale-access.html'); }
     catch(err){ signingOut = false; location.reload(); }
   });
   try {
@@ -1438,15 +1441,28 @@
   refreshCheckoutAccess();
   auth.onAuthStateChanged(user => {
     if(signingOut) return;
-    if(user && isActive(user)) return;
     cleanSession();
-    if(!user){ location.replace('login.html'); return; }
-    sessionUser = user;
-    loginOpenBtn.textContent = 'My account';
-    prefillCheckoutFromAccount();
-    initCatalogue(user);
-    document.body.style.visibility = 'visible';
-  }, () => { cleanSession(); location.replace('login.html'); });
+    if(!user || !user.emailVerified){location.replace('wholesale-access.html');return;}
+    const generation=permissionGeneration;
+    const current=()=>generation===permissionGeneration && auth.currentUser===user;
+    const deny=()=>{if(current()){cleanSession();location.replace('wholesale-access.html');}};
+    permissionUnsub = nmDb.collection('wholesale_access').doc(user.uid).onSnapshot(
+      {includeMetadataChanges:true}, snap=>{
+        if(!current())return;
+        if(snap.metadata.fromCache || snap.metadata.hasPendingWrites){
+          // A cached approval must never unlock rates, including after going offline.
+          if(sessionUser)deny();
+          return;
+        }
+        const data=snap.exists ? snap.data() : null;
+        if(!data || data.approved!==true || data.email!==user.email){deny();return;}
+        if(sessionUser===user)return;
+        sessionUser=user;
+        loginOpenBtn.textContent='My account';
+        prefillCheckoutFromAccount();initCatalogue(user);
+        document.body.style.visibility='visible';
+      },deny);
+  }, () => { cleanSession(); location.replace('wholesale-access.html'); });
 
 </script>
 

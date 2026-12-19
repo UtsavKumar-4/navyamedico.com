@@ -121,7 +121,7 @@
   <div class="links">
     <a href="index.html">View site</a>
     <a href="retail.html">Retail store</a>
-    <a href="wholesale.html">Wholesale portal</a>
+    <a href="wholesale-access.html">Wholesale portal</a>
   </div>
 </header>
 
@@ -163,6 +163,20 @@
     </div>
 
     <div id="medsTab">
+      <div class="panel admin-body">
+        <h3>Catalogue</h3><label for="catalogMode">Store</label>
+        <select id="catalogMode"><option value="catalog">Retail catalogue</option><option value="wholesale_catalog">Private wholesale catalogue</option></select>
+        <p style="font-size:13px;margin-top:8px">Wholesale rates are private. Keep the two stock allocations consistent; wholesale starts empty.</p>
+      </div>
+      <div class="panel admin-body">
+        <h3>Wholesale customer approval</h3>
+        <p style="font-size:13px;margin-bottom:10px">Review the enquiry first. Create or find the customer in Firebase Authentication, then copy their exact UID and email here. Never store a password here. The customer can set their password by email and verify their email.</p>
+        <label for="dealerUid">Firebase Authentication UID</label><input id="dealerUid" type="text" maxlength="128">
+        <label for="dealerEmail">Approved email</label><input id="dealerEmail" type="email" maxlength="254">
+        <button class="save-btn" type="button" id="approveDealerBtn">Approve account</button>
+        <button class="save-btn" type="button" id="revokeDealerBtn">Revoke access</button>
+        <p id="dealerStatus" role="status" aria-live="polite"></p>
+      </div>
       <div class="panel admin-body">
         <h3 id="formTitle">Add medicine</h3>
         <form id="medForm">
@@ -310,6 +324,30 @@
   }
 
   let catalog = [];
+  let catalogMode = 'catalog';
+  const catalogues = {catalog:[],wholesale_catalog:[]};
+  let dealerSaving=false;
+  document.getElementById('catalogMode').addEventListener('change', e=>{
+    if(!['catalog','wholesale_catalog'].includes(e.target.value))return;
+    catalogMode=e.target.value;catalog=catalogues[catalogMode];
+    resetForm();renderTable();renderStats();updateControls();
+  });
+  async function setDealer(approved){
+    if(!authorizedUser || auth.currentUser!==authorizedUser || dealerSaving)return;
+    const uid=document.getElementById('dealerUid').value.trim(), email=document.getElementById('dealerEmail').value.trim();
+    if(!/^[A-Za-z0-9_-]{1,128}$/.test(uid)||(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)&&approved)){
+      document.getElementById('dealerStatus').textContent='Enter the correct Firebase UID and email.';return;
+    }
+    const user=authorizedUser,generation=listenerVersion;dealerSaving=true;updateControls();
+    try{
+      const ref=nmDb.collection('wholesale_access').doc(uid);
+      if(approved)await ref.set({approved:true,email});else await ref.delete();
+      if(generation===listenerVersion && authorizedUser===user)document.getElementById('dealerStatus').textContent=approved?'Approval saved. Customer must verify their email.':'Wholesale access revoked.';
+    }catch(err){if(generation===listenerVersion)document.getElementById('dealerStatus').textContent='Could not change access. Check connection and rules.';}
+    finally{if(generation===listenerVersion){dealerSaving=false;updateControls();}}
+  }
+  document.getElementById('approveDealerBtn').addEventListener('click',()=>setDealer(true));
+  document.getElementById('revokeDealerBtn').addEventListener('click',()=>setDealer(false));
   let settings = { upiId:'' };
 
   function renderStats(){
@@ -352,7 +390,8 @@
   }
 
   document.getElementById('medTableBody').addEventListener('click', async (e) => {
-    if(!canManage('catalog')) return;
+    const selectedCatalog=catalogMode;
+    if(!canManage(selectedCatalog)) return;
     const row = e.target.closest('tr');
     if(!row) return;
     const id = row.dataset.id;
@@ -384,8 +423,8 @@
         e.target._t = setTimeout(() => { e.target.dataset.confirm = '0'; e.target.textContent = 'Delete'; }, 3000);
         return;
       }
-      const saved = await saveShared('catalog', catalog.filter(p => p.id !== id));
-      if(canManage('catalog')) showToast(saved ? 'Medicine removed.' : 'Could not remove medicine.', !saved);
+      const saved = await saveShared(selectedCatalog, catalog.filter(p => p.id !== id));
+      if(catalogMode===selectedCatalog && canManage(selectedCatalog)) showToast(saved ? 'Medicine removed.' : 'Could not remove medicine.', !saved);
     }
   });
 
@@ -400,7 +439,8 @@
 
   document.getElementById('medForm').addEventListener('submit', async (e) => {
     e.preventDefault();
-    if(!canManage('catalog')) return;
+    const selectedCatalog=catalogMode;
+    if(!canManage(selectedCatalog)) return;
     const id = document.getElementById('medId').value || ('p' + Date.now());
     const entry = {
       id,
@@ -424,8 +464,8 @@
     const idx = catalog.findIndex(p => p.id === id);
     const next = [...catalog];
     if(idx >= 0) next[idx] = entry; else next.push(entry);
-    const saved = await saveShared('catalog', next);
-    if(canManage('catalog')) {
+    const saved = await saveShared(selectedCatalog, next);
+    if(catalogMode===selectedCatalog && canManage(selectedCatalog)) {
       if(saved) resetForm();
       showToast(saved ? 'Medicine saved.' : 'Could not save medicine.', !saved);
     }
@@ -511,10 +551,12 @@
   const el = id => document.getElementById(id);
   function setMessage(message) { el('loginError').textContent = message; }
   function updateControls() {
-    el('medSaveBtn').disabled = !canManage('catalog');
+    el('medSaveBtn').disabled = !canManage(catalogMode);
+    el('approveDealerBtn').disabled = !authorizedUser || dealerSaving;
+    el('revokeDealerBtn').disabled = !authorizedUser || dealerSaving;
     el('saveUpiBtn').disabled = !canManage('settings');
     document.querySelectorAll('.order-status-select').forEach(node=>{node.disabled=!canManage('orders');});
-    el('adminDataStatus').textContent = ready.size === 3
+    el('adminDataStatus').textContent = ready.size === 4
       ? '' : 'Waiting for authorized database data. If this persists, check Firestore rules.';
   }
   function stopAdmin() {
@@ -523,7 +565,8 @@
     for(const unsubscribe of subscriptions.splice(0)) unsubscribe();
     ready.clear();
     versions.clear(); saving.clear();
-    catalog = [];
+    catalog=[];catalogues.catalog=[];catalogues.wholesale_catalog=[];catalogMode='catalog';el('catalogMode').value='catalog';
+    dealerSaving=false;el('dealerUid').value='';el('dealerEmail').value='';el('dealerStatus').textContent='';
     settings = {upiId:''};
     orders = [];
     el('adminMain').style.display = 'none';
@@ -539,7 +582,7 @@
     updateControls();
   }
   function startAdmin(user) {
-    if(authorizedUser === user && subscriptions.length === 3) return;
+    if(authorizedUser === user && subscriptions.length === 4) return;
     stopAdmin();
     authorizedUser = user;
     const generation = listenerVersion;
@@ -571,11 +614,11 @@
         setMessage('Database access failed. Check Firestore rules and retry access.');
       }));
     }
-    listen('catalog', nmDb.collection('navya_medico').doc('catalog'), doc => {
+    for(const key of ['catalog','wholesale_catalog']) listen(key, nmDb.collection('navya_medico').doc(key), doc => {
       const data = doc.exists ? doc.data().value : [];
       if(!Array.isArray(data)) throw Error('Invalid catalogue');
-      catalog = data.filter(p => p && typeof p === 'object' && typeof p.id === 'string');
-      renderTable(); renderStats();
+      catalogues[key] = data.filter(p => p && typeof p === 'object' && typeof p.id === 'string');
+      if(catalogMode===key){catalog=catalogues[key];renderTable();renderStats();}
     });
     listen('settings', nmDb.collection('navya_medico').doc('settings'), doc => {
       const value = doc.exists ? doc.data().value : {upiId:''};
