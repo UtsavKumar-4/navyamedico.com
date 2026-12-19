@@ -8,6 +8,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,700;1,9..144,500&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
 <script>
   const firebaseConfig = {
@@ -21,6 +22,7 @@
   };
   firebase.initializeApp(firebaseConfig);
   const nmDb = firebase.firestore();
+  const auth = firebase.auth();
 </script>
 <style>
   :root{
@@ -50,6 +52,9 @@
   .login-box p{color:var(--ink-soft);font-size:13.5px;margin-bottom:20px;}
   .login-box input{width:100%;padding:11px 13px;border:1px solid var(--foil-line);border-radius:9px;margin-bottom:12px;font-size:14px;background:var(--paper);}
   .login-box button{width:100%;background:var(--pine);color:#fff;border:none;padding:12px;border-radius:100px;font-weight:600;cursor:pointer;}
+  .login-box button + button{margin-top:8px;}
+  .login-box button:disabled,.save-btn:disabled{opacity:.55;cursor:not-allowed;}
+  .admin-session{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:16px;flex-wrap:wrap;}
   .login-box button:hover{background:var(--pine-light);}
   .login-error{color:var(--amber-deep);font-size:12.5px;margin-top:10px;min-height:16px;}
   .login-note{font-size:11.5px;color:var(--ink-soft);margin-top:16px;border-top:1px dashed var(--foil-line);padding-top:14px;}
@@ -124,14 +129,26 @@
 
   <div class="login-box" id="loginBox">
     <h2>Admin login</h2>
-    <p>Enter the shop admin password to manage medicines, stock, pricing and payments.</p>
-    <input type="password" id="passInput" placeholder="Password">
-    <button id="loginBtn">Unlock</button>
-    <div class="login-error" id="loginError"></div>
-    <div class="login-note">Default password is <b>navya2026</b>. This is a simple screen-lock, not real account security — anyone with the page source can see it, so don't use it to gate anything sensitive.</div>
+    <p>Sign in with your authorized Firebase Admin account.</p>
+    <form id="adminLoginForm">
+      <label for="adminEmail">Email</label>
+      <input type="email" id="adminEmail" autocomplete="username" required>
+      <label for="passInput">Password</label>
+      <input type="password" id="passInput" autocomplete="current-password" required>
+      <button type="submit" id="loginBtn">Sign in</button>
+    </form>
+    <div id="verificationActions" hidden>
+      <button type="button" id="sendVerificationBtn">Send verification email</button>
+      <button type="button" id="refreshAccessBtn">Check verification / access</button>
+      <button type="button" id="switchAccountBtn">Sign out</button>
+    </div>
+    <div class="login-error" id="loginError" role="status" aria-live="polite">Checking session…</div>
+    <div class="login-note">Access requires a verified email and the Firebase Admin role.</div>
   </div>
 
   <div id="adminMain" style="display:none;">
+    <div class="admin-session"><span id="adminIdentity"></span><button type="button" class="save-btn" id="adminLogoutBtn">Sign out</button></div>
+    <p id="adminDataStatus" role="status" aria-live="polite"></p>
 
     <div class="stat-cards">
       <div class="stat-card"><div class="num" id="statCount">0</div><div class="label">Medicines listed</div></div>
@@ -255,31 +272,25 @@
     t._timer = setTimeout(() => t.classList.remove('show'), 3200);
   }
 
-  async function loadShared(key, fallback){
-    try{
-      const doc = await nmDb.collection('navya_medico').doc(key).get();
-      if(doc.exists) return doc.data().value;
-      return fallback;
-    }catch(err){
-      console.error('Firestore load failed for', key, err);
-      try{
-        const raw = localStorage.getItem('nm_' + key);
-        return raw ? JSON.parse(raw) : fallback;
-      }catch(err2){ return fallback; }
-    }
+  const ADMIN_EMAIL = 'navyamedico2020@gmail.com';
+  let authorizedUser = null;
+  let authVersion = 0;
+  let signingOut = false;
+  let listenerVersion = 0;
+  let subscriptions = [];
+  const ready = new Set();
+  function canManage(key) {
+    return !!authorizedUser && auth.currentUser === authorizedUser && ready.has(key);
   }
   async function saveShared(key, value){
-    let ok = false;
+    if(!canManage(key)) return false;
     try{
       await nmDb.collection('navya_medico').doc(key).set({ value, updatedAt: Date.now() });
-      ok = true;
+      return true;
     }catch(err){
       console.error('Firestore save failed for', key, err);
+      return false;
     }
-    try{
-      localStorage.setItem('nm_' + key, JSON.stringify(value));
-    }catch(err2){}
-    return ok;
   }
 
   function finalPrice(p){
@@ -289,17 +300,6 @@
 
   let catalog = [];
   let settings = { upiId:'' };
-
-  nmDb.collection('navya_medico').doc('catalog').onSnapshot(doc => {
-    catalog = (doc.exists && doc.data().value) ? doc.data().value : [];
-    renderTable();
-    renderStats();
-  }, err => console.error('Catalogue sync error', err));
-
-  nmDb.collection('navya_medico').doc('settings').onSnapshot(doc => {
-    settings = (doc.exists && doc.data().value) ? doc.data().value : { upiId:'' };
-    document.getElementById('upiIdInput').value = settings.upiId || '';
-  }, err => console.error('Settings sync error', err));
 
   function renderStats(){
     document.getElementById('statCount').textContent = catalog.length;
@@ -323,11 +323,11 @@
       const price = finalPrice(p);
       const stock = Number(p.stock) || 0;
       const stockColor = stock < 5 ? 'color:var(--amber-deep);font-weight:600;' : '';
-      return `<tr data-id="${p.id}">
+      return `<tr data-id="${escapeHtml(p.id)}">
         <td>${escapeHtml(p.name)}${p.rx ? '<span class="rx-tag">Rx</span>' : ''}<br><span style="color:var(--ink-soft);">${escapeHtml(p.pack || '')}${p.company ? ' · ' + escapeHtml(p.company) : ''}</span></td>
         <td>${p.type === 'ethical' ? 'Ethical' : 'Generic'}</td>
-        <td>₹${p.mrp}</td>
-        <td>${p.discount || 0}%</td>
+        <td>₹${escapeHtml(p.mrp)}</td>
+        <td>${escapeHtml(p.discount || 0)}%</td>
         <td>₹${price}</td>
         <td style="${stockColor}">${stock}</td>
         <td>${escapeHtml(p.batch || '—')}</td>
@@ -341,6 +341,7 @@
   }
 
   document.getElementById('medTableBody').addEventListener('click', async (e) => {
+    if(!canManage('catalog')) return;
     const row = e.target.closest('tr');
     if(!row) return;
     const id = row.dataset.id;
@@ -372,11 +373,8 @@
         e.target._t = setTimeout(() => { e.target.dataset.confirm = '0'; e.target.textContent = 'Delete'; }, 3000);
         return;
       }
-      catalog = catalog.filter(p => p.id !== id);
-      const saved = await saveShared('catalog', catalog);
-      renderTable();
-      renderStats();
-      showToast(saved ? 'Medicine removed.' : 'Removed on screen, but could not persist.', !saved);
+      const saved = await saveShared('catalog', catalog.filter(p => p.id !== id));
+      if(canManage('catalog')) showToast(saved ? 'Medicine removed.' : 'Could not remove medicine.', !saved);
     }
   });
 
@@ -391,6 +389,7 @@
 
   document.getElementById('medForm').addEventListener('submit', async (e) => {
     e.preventDefault();
+    if(!canManage('catalog')) return;
     const id = document.getElementById('medId').value || ('p' + Date.now());
     const entry = {
       id,
@@ -411,12 +410,13 @@
       return;
     }
     const idx = catalog.findIndex(p => p.id === id);
-    if(idx >= 0) catalog[idx] = entry; else catalog.push(entry);
-    const saved = await saveShared('catalog', catalog);
-    renderTable();
-    renderStats();
-    resetForm();
-    showToast(saved ? 'Medicine saved.' : 'Saved on screen, but could not persist.', !saved);
+    const next = [...catalog];
+    if(idx >= 0) next[idx] = entry; else next.push(entry);
+    const saved = await saveShared('catalog', next);
+    if(canManage('catalog')) {
+      if(saved) resetForm();
+      showToast(saved ? 'Medicine saved.' : 'Could not save medicine.', !saved);
+    }
   });
 
   document.querySelectorAll('.admin-tab').forEach(tab => {
@@ -431,21 +431,15 @@
   });
 
   document.getElementById('saveUpiBtn').addEventListener('click', async () => {
+    if(!canManage('settings')) return;
     const upiId = document.getElementById('upiIdInput').value.trim();
-    settings.upiId = upiId;
-    const ok = await saveShared('settings', settings);
-    showToast(ok ? 'UPI ID saved.' : 'Could not save — please try again.', !ok);
+    const ok = await saveShared('settings', {...settings, upiId});
+    if(canManage('settings')) showToast(ok ? 'UPI ID saved.' : 'Could not save — please try again.', !ok);
   });
 
   // ---- orders ----
   let orders = [];
   const ORDER_STATUSES = ['Placed', 'Confirmed', 'Packed', 'Out for Delivery', 'Delivered', 'Cancelled'];
-
-  nmDb.collection('orders').orderBy('createdAt', 'desc').onSnapshot(snap => {
-    orders = snap.docs.map(d => d.data());
-    renderOrders();
-    renderSalesStats();
-  }, err => console.error('Orders sync error', err));
 
   function isSameDay(ts, ref){
     const a = new Date(ts), b = ref;
@@ -469,15 +463,15 @@
       return;
     }
     tbody.innerHTML = orders.map(o => {
-      const itemsSummary = (o.items || []).map(it => `${escapeHtml(it.name)} x${it.qty}`).join(', ');
+      const itemsSummary = (Array.isArray(o.items) ? o.items.filter(it => it && typeof it === 'object') : []).map(it => `${escapeHtml(it.name)} x${escapeHtml(it.qty)}`).join(', ');
       const statusOptions = ORDER_STATUSES.map(s => `<option value="${s}" ${o.status === s ? 'selected' : ''}>${s}</option>`).join('');
       const placedDate = o.createdAt ? new Date(o.createdAt).toLocaleString('en-IN', { day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit' }) : '—';
-      return `<tr data-order-id="${o.id}">
+      return `<tr data-order-id="${escapeHtml(o.id)}">
         <td class="mono">${escapeHtml(o.id)}</td>
         <td><span class="store-tag ${o.store === 'wholesale' ? 'wholesale' : ''}">${escapeHtml(o.store || '—')}</span></td>
         <td>${escapeHtml(o.name || '')}<br><span style="color:var(--ink-soft);">${escapeHtml(o.phone || '')}</span></td>
         <td style="max-width:220px;">${itemsSummary}</td>
-        <td>₹${o.total}</td>
+        <td>₹${escapeHtml(o.total)}</td>
         <td>${o.payMethod === 'upi' ? 'Online' : 'COD'}</td>
         <td><select class="order-status-select">${statusOptions}</select></td>
         <td style="color:var(--ink-soft);font-size:11.5px;">${placedDate}</td>
@@ -486,31 +480,189 @@
   }
 
   document.getElementById('ordersTableBody').addEventListener('change', async (e) => {
-    if(!e.target.classList.contains('order-status-select')) return;
+    if(!canManage('orders') || !e.target.classList.contains('order-status-select')) return;
     const row = e.target.closest('tr');
+    if(!row) return;
     const orderId = row.dataset.orderId;
     const newStatus = e.target.value;
+    if(!ORDER_STATUSES.includes(newStatus) || !orders.some(o => o.id === orderId)) return;
     try{
       await nmDb.collection('orders').doc(orderId).update({ status: newStatus });
-      showToast(`Order ${orderId} marked ${newStatus}.`);
+      if(canManage('orders')) showToast(`Order ${orderId} marked ${newStatus}.`);
     }catch(err){
       console.error('Status update failed', err);
-      showToast('Could not update status — please try again.', true);
+      if(canManage('orders')) showToast('Could not update status — please try again.', true);
     }
   });
 
-  // ---- login gate ----
-  const ADMIN_PASSWORD = 'navya2026';
-  document.getElementById('loginBtn').addEventListener('click', () => {
-    if(document.getElementById('passInput').value === ADMIN_PASSWORD){
-      document.getElementById('loginBox').style.display = 'none';
-      document.getElementById('adminMain').style.display = 'block';
-    } else {
-      document.getElementById('loginError').textContent = 'Wrong password, try again.';
+  // ---- authenticated admin session ----
+  const el = id => document.getElementById(id);
+  function setMessage(message) { el('loginError').textContent = message; }
+  function updateControls() {
+    el('medSaveBtn').disabled = !canManage('catalog');
+    el('saveUpiBtn').disabled = !canManage('settings');
+    el('adminDataStatus').textContent = ready.size === 3
+      ? '' : 'Waiting for authorized database data. If this persists, check Firestore rules.';
+  }
+  function stopAdmin() {
+    ++listenerVersion;
+    authorizedUser = null;
+    for(const unsubscribe of subscriptions.splice(0)) unsubscribe();
+    ready.clear();
+    catalog = [];
+    settings = {upiId:''};
+    orders = [];
+    el('adminMain').style.display = 'none';
+    el('adminIdentity').textContent = '';
+    el('medTableBody').textContent = '';
+    el('ordersTableBody').textContent = '';
+    el('upiIdInput').value = '';
+    resetForm();
+    renderStats();
+    renderSalesStats();
+    const toast = el('nmToast');
+    if(toast) { clearTimeout(toast._timer); toast.textContent = ''; toast.className = 'toast'; }
+    updateControls();
+  }
+  function startAdmin(user) {
+    if(authorizedUser === user && subscriptions.length === 3) return;
+    stopAdmin();
+    authorizedUser = user;
+    const generation = listenerVersion;
+    const active = () => generation === listenerVersion &&
+      authorizedUser === user && auth.currentUser === user;
+    function listen(key, ref, render) {
+      subscriptions.push(ref.onSnapshot({includeMetadataChanges:true}, snapshot => {
+        if(!active() || snapshot.metadata.fromCache) return;
+        try {
+          render(snapshot);
+          ready.add(key);
+          updateControls();
+        } catch(err) {
+          ready.delete(key);
+          updateControls();
+          console.error('Invalid '+key+' data', err);
+          showToast('Could not render '+key+' data.', true);
+        }
+      }, err => {
+        if(!active()) return;
+        console.error(key+' sync error', err);
+        stopAdmin();
+        el('loginBox').style.display = 'block';
+        el('adminLoginForm').hidden = true;
+        el('verificationActions').hidden = false;
+        el('sendVerificationBtn').hidden = true;
+        setMessage('Database access failed. Check Firestore rules and retry access.');
+      }));
     }
+    listen('catalog', nmDb.collection('navya_medico').doc('catalog'), doc => {
+      const data = doc.exists ? doc.data().value : [];
+      if(!Array.isArray(data)) throw Error('Invalid catalogue');
+      catalog = data.filter(p => p && typeof p === 'object' && typeof p.id === 'string');
+      renderTable(); renderStats();
+    });
+    listen('settings', nmDb.collection('navya_medico').doc('settings'), doc => {
+      const value = doc.exists ? doc.data().value : {upiId:''};
+      if(!value || typeof value !== 'object' || Array.isArray(value)) throw Error('Invalid settings');
+      settings = value;
+      el('upiIdInput').value = typeof settings.upiId === 'string' ? settings.upiId : '';
+    });
+    listen('orders', nmDb.collection('orders').orderBy('createdAt','desc'), snap => {
+      orders = snap.docs.map(d => ({...d.data(), id:d.id}));
+      renderOrders(); renderSalesStats();
+    });
+    el('adminIdentity').textContent = user.email;
+    el('loginBox').style.display = 'none';
+    el('adminMain').style.display = 'block';
+    updateControls();
+  }
+  function showLogin(message, user = null) {
+    stopAdmin();
+    el('loginBox').style.display = 'block';
+    el('adminLoginForm').hidden = !!user;
+    el('verificationActions').hidden = !user;
+    el('sendVerificationBtn').hidden = !user || user.email !== ADMIN_EMAIL || user.emailVerified;
+    el('refreshAccessBtn').hidden = !user || user.email !== ADMIN_EMAIL;
+    setMessage(message);
+  }
+  async function checkAccess(user) {
+    const version = ++authVersion;
+    if(!user) { showLogin('Sign in to continue.'); return; }
+    if(signingOut || user !== auth.currentUser) return;
+    if(authorizedUser && authorizedUser !== user) stopAdmin();
+    if(user.email !== ADMIN_EMAIL) {
+      showLogin('This account is not authorized. Sign out to switch accounts.',user);
+      return;
+    }
+    if(!user.emailVerified) {
+      showLogin('Verify your email before Admin access can be granted.',user);
+      return;
+    }
+    try {
+      const token = await user.getIdTokenResult();
+      if(version !== authVersion || auth.currentUser !== user) return;
+      if(token.claims.admin !== true || token.claims.email !== ADMIN_EMAIL ||
+          token.claims.email_verified !== true) {
+        showLogin('Admin permission has not been granted. Check access after setup.',user);
+        return;
+      }
+      startAdmin(user);
+      setMessage('');
+    } catch(err) {
+      if(version !== authVersion || auth.currentUser !== user) return;
+      showLogin('Unable to verify Admin access. Retry or sign out.',user);
+    }
+  }
+  el('adminLoginForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const email = el('adminEmail').value.trim();
+    const password = el('passInput').value;
+    el('loginBtn').disabled = true;
+    setMessage('Signing in…');
+    try {
+      if(email !== ADMIN_EMAIL) { setMessage('Use the authorized Admin email.'); return; }
+      await auth.signInWithEmailAndPassword(email,password);
+    } catch(err) { setMessage('Sign-in failed. Check your credentials and try again.'); }
+    finally { el('passInput').value = ''; el('loginBtn').disabled = false; }
   });
-  document.getElementById('passInput').addEventListener('keydown', (e) => {
-    if(e.key === 'Enter') document.getElementById('loginBtn').click();
+  el('sendVerificationBtn').addEventListener('click', async () => {
+    const user = auth.currentUser;
+    if(!user || user.email !== ADMIN_EMAIL || user.emailVerified) return;
+    el('sendVerificationBtn').disabled = true;
+    try {
+      await user.sendEmailVerification();
+      if(auth.currentUser === user) setMessage('Verification email sent. Open the link, then check access.');
+    } catch(err) {
+      if(auth.currentUser === user) setMessage('Could not send verification email. Try again later.');
+    } finally { el('sendVerificationBtn').disabled = false; }
+  });
+  el('refreshAccessBtn').addEventListener('click', async () => {
+    const user = auth.currentUser;
+    if(!user || user.email !== ADMIN_EMAIL) return;
+    el('refreshAccessBtn').disabled = true;
+    try {
+      await user.reload();
+      await user.getIdToken(true);
+      if(auth.currentUser === user) await checkAccess(user);
+    } catch(err) {
+      if(auth.currentUser === user) showLogin('Could not refresh access. Try again.',user);
+    } finally { el('refreshAccessBtn').disabled = false; }
+  });
+  async function logout() {
+    if(signingOut) return;
+    signingOut = true;
+    ++authVersion;
+    showLogin('Signing out…', auth.currentUser);
+    el('loginBtn').disabled = true;
+    try { await auth.signOut(); }
+    catch(err) { showLogin('Sign-out failed. Retry signing out.',auth.currentUser); }
+    finally { signingOut = false; el('loginBtn').disabled = false; }
+  }
+  el('adminLogoutBtn').addEventListener('click', logout);
+  el('switchAccountBtn').addEventListener('click', logout);
+  auth.onIdTokenChanged(checkAccess, () => {
+    ++authVersion;
+    showLogin('Authentication unavailable. Please try again.',auth.currentUser);
   });
 </script>
 
