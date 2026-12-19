@@ -1,0 +1,99 @@
+// Run: node --test tests/admin-auth.test.cjs
+const {test} = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const html = fs.readFileSync(path.join(__dirname,'../admin.html'),'utf8');
+const EMAIL = 'navyamedico2020@gmail.com';
+const claims = {admin:true,email:EMAIL,email_verified:true};
+function user(overrides = {}, tokenClaims = claims) {
+  return {email:EMAIL,emailVerified:true,getIdTokenResult:async()=>({claims:tokenClaims}),
+    reload:async()=>{},getIdToken:async()=>'',sendEmailVerification:async()=>{},...overrides};
+}
+function fixture() {
+  const elements = new Map();
+  const listeners = [], writes = [];
+  function element(id) {
+    return {id,value:'',checked:false,hidden:false,disabled:false,style:{},dataset:{},
+      textContent:'',innerHTML:'',handlers:{},classList:{contains:()=>true,add(){},remove(){}},
+      addEventListener(event,fn){this.handlers[event]=fn;},reset(){},scrollIntoView(){}};
+  }
+  for(const [,id] of html.matchAll(/\bid="([^"]+)"/g)) elements.set(id,element(id));
+  const document = {getElementById:id=>elements.get(id)||null,querySelectorAll:()=>[],
+    createElement:()=>element(''),body:{appendChild:e=>elements.set(e.id,e)}};
+  function ref(key) {return {
+    doc:id=>ref(key+'/'+id),orderBy:()=>ref(key),
+    onSnapshot(options,next,error){assert.equal(options.includeMetadataChanges,true);
+      const sub={key,next,error,closed:false};listeners.push(sub);return ()=>{sub.closed=true};},
+    set:async value=>writes.push({key,value}),update:async value=>writes.push({key,value})
+  };}
+  let observer;
+  const auth = {currentUser:null,onIdTokenChanged(fn){observer=fn;},
+    signInWithEmailAndPassword:async()=>{},signOut:async()=>{await emit(null);}};
+  const context=vm.createContext({document,firebase:{initializeApp(){},auth:()=>auth,
+    firestore:()=>({collection:ref})},console:{error(){}},setTimeout:()=>0,clearTimeout(){}});
+  for(const [,script] of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) vm.runInContext(script,context);
+  async function emit(u){auth.currentUser=u;await observer(u);}
+  const el=id=>elements.get(id), click=id=>el(id).handlers.click(), submit=id=>el(id).handlers.submit({preventDefault(){}});
+  const active=()=>listeners.filter(x=>!x.closed);
+  const snapshot=(value,fromCache=false)=>({exists:true,metadata:{fromCache},data:()=>({value})});
+  const orderSnapshot=(docs,fromCache=false)=>({docs,metadata:{fromCache}});
+  return {auth,emit,el,click,submit,listeners,writes,active,snapshot,orderSnapshot};
+}
+test('unauthorized and insufficient claims never attach Firestore listeners or write',async()=>{
+  const f=fixture();
+  for(const u of [null,user({email:'other@example.com'}),user({emailVerified:false}),
+    user({},{}),user({},{...claims,admin:'true'}),user({},{...claims,email_verified:false}),
+    user({},{...claims,email:'other@example.com'})]){
+    await f.emit(u);
+    assert.equal(f.el('adminMain').style.display,'none');
+    await f.click('saveUpiBtn');await f.submit('medForm');
+  }
+  assert.equal(f.listeners.length,0);assert.equal(f.writes.length,0);
+});
+test('verified claimed admin attaches once; ignores cached state; writes after server snapshots; logout clears and detaches',async()=>{
+  const f=fixture(),u=user();await f.emit(u);
+  assert.equal(f.active().length,3);assert.equal(f.el('adminMain').style.display,'block');
+  await f.emit(u);assert.equal(f.listeners.length,3);
+  const [catalog,settings,orders]=f.active();
+  settings.next(f.snapshot({upiId:'cached'},true));await f.click('saveUpiBtn');
+  assert.equal(f.writes.length,0);assert.equal(f.el('upiIdInput').value,'');
+  catalog.next(f.snapshot([{id:'p1',name:'<img src=x>',mrp:10,stock:10}]));
+  assert.match(f.el('medTableBody').innerHTML,/&lt;img src=x&gt;/);
+  settings.next(f.snapshot({upiId:'existing'}));
+  orders.next(f.orderSnapshot([{id:'doc1',data:()=>({id:'fake',name:'<script>',status:'Placed',total:10,items:[]})}]));
+  assert.match(f.el('ordersTableBody').innerHTML,/doc1/);
+  assert.match(f.el('ordersTableBody').innerHTML,/&lt;script&gt;/);
+  f.el('upiIdInput').value='merchant@upi';await f.click('saveUpiBtn');
+  assert.equal(f.writes[0].key,'navya_medico/settings');
+  f.el('medName').value='New';f.el('medMrp').value='20';await f.submit('medForm');
+  assert.equal(f.writes[1].key,'navya_medico/catalog');
+  await f.el('ordersTableBody').handlers.change({target:{classList:{contains:()=>true},value:'Packed',closest:()=>({dataset:{orderId:'doc1'}})}});
+  assert.equal(f.writes[2].key,'orders/doc1');
+  await f.click('adminLogoutBtn');
+  assert.equal(f.active().length,0);assert.equal(f.el('adminMain').style.display,'none');
+  assert.equal(f.el('upiIdInput').value,'');assert.equal(f.el('medTableBody').textContent,'');
+  settings.next(f.snapshot({upiId:'stale'}));assert.equal(f.el('upiIdInput').value,'');
+  await f.click('saveUpiBtn');assert.equal(f.writes.length,3);
+});
+test('email verification and claim refresh',async()=>{
+  const f=fixture();let sent=0,refreshed=0;
+  const u=user({emailVerified:false,sendEmailVerification:async()=>{sent++},reload:async()=>{u.emailVerified=true},getIdToken:async force=>{assert.equal(force,true);refreshed++}});
+  await f.emit(u);await f.click('sendVerificationBtn');assert.equal(sent,1);
+  assert.equal(f.active().length,0);await f.click('refreshAccessBtn');assert.equal(refreshed,1);
+  assert.equal(f.active().length,3);
+});
+test('revoked claim and Firestore errors clear access',async()=>{
+  const f=fixture(),u=user();await f.emit(u);
+  u.getIdTokenResult=async()=>({claims:{...claims,admin:false}});await f.emit(u);
+  assert.equal(f.active().length,0);assert.equal(f.el('adminMain').style.display,'none');
+  u.getIdTokenResult=async()=>({claims});await f.emit(u);
+  f.active()[0].error(Error('permission-denied'));
+  assert.equal(f.active().length,0);assert.equal(f.el('adminMain').style.display,'none');
+});
+test('pending token result after logout cannot reopen dashboard',async()=>{
+  const f=fixture();let resolve;const u=user({getIdTokenResult:()=>new Promise(r=>{resolve=r})});
+  const pending=f.emit(u);await f.click('switchAccountBtn');resolve({claims});await pending;
+  assert.equal(f.active().length,0);assert.equal(f.el('adminMain').style.display,'none');
+});
