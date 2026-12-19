@@ -485,12 +485,18 @@
     .brand-text .sub{display:none;}
   }
 
+  @media (max-width:700px){
+    .topbar-inner{flex-wrap:wrap;gap:8px;}
+    .topbar-actions{width:100%;justify-content:space-between;flex-wrap:wrap;gap:8px;}
+    .topbar-actions .track-trigger,.topbar-actions .login-trigger{display:inline-flex;align-items:center;min-height:40px;}
+  }
   @media (prefers-reduced-motion: reduce){
     *{transition:none !important;}
   }
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
 <script>
   const firebaseConfig = {
@@ -504,9 +510,10 @@
   };
   firebase.initializeApp(firebaseConfig);
   const nmDb = firebase.firestore();
+  const auth = firebase.auth();
 </script>
 </head>
-<body>
+<body style="visibility:hidden;">
 
 <header>
   <div class="topbar">
@@ -669,7 +676,7 @@
 
       <div class="pay-method-choice">
         <label class="pay-option"><input type="radio" name="payMethod" value="cod" checked> Cash on Delivery</label>
-        <label class="pay-option" id="payOnlineOption"><input type="radio" name="payMethod" value="upi"> Pay Online (UPI)</label>
+        <label class="pay-option" id="payOnlineOption"><input type="radio" name="payMethod" value="upi"> Pay Online (UPI — manual verification)</label>
       </div>
 
       <div id="upiPayBlock" style="display:none;">
@@ -690,7 +697,7 @@
         <div class="oc-tick">✅</div>
         <h4>Order placed!</h4>
         <p>Order ID: <b id="ocOrderId">—</b></p>
-        <p class="oc-note">We'll confirm your order by phone/WhatsApp shortly. Save your Order ID to track status anytime.</p>
+        <p class="oc-note">We'll confirm your order by phone/WhatsApp shortly. Save your Order ID to track status from this account. Prices, availability and payment are confirmed by the store.</p>
         <button type="button" class="add-btn" id="ocTrackBtn" style="width:100%;">Track this order</button>
         <button type="button" class="admin-link" id="ocNewOrderBtn" style="width:100%;">Place another order</button>
       </div>
@@ -719,13 +726,11 @@
   </div>
   <div class="account-body">
     <div id="loginView">
-      <p style="font-size:13px;color:var(--ink-soft);margin-bottom:12px;">Enter your phone number to see your past orders and speed up checkout next time.</p>
-      <input type="tel" id="loginPhoneInput" placeholder="Your phone number">
-      <button type="button" class="primary-btn" id="loginSubmitBtn">Continue</button>
-      <p style="font-size:11px;color:var(--ink-soft);margin-top:10px;">Note: this just remembers your number on this device — it isn't a verified login.</p>
+      <p>Sign in with your Firebase account to view your orders.</p>
+      <a href="login.html" class="primary-btn">Sign in</a>
     </div>
     <div id="accountView" style="display:none;">
-      <div class="account-greeting">Logged in as <b id="accountPhoneDisplay">—</b></div>
+      <div class="account-greeting">Logged in as <b id="accountEmailDisplay">—</b></div>
       <div class="my-orders-list" id="myOrdersList"></div>
       <button type="button" class="logout-btn" id="logoutBtn">Log out</button>
     </div>
@@ -853,53 +858,17 @@
     t._timer = setTimeout(() => t.classList.remove('show'), 3200);
   }
 
-  async function loadShared(key, fallback){
-    try{
-      const doc = await nmDb.collection('navya_medico').doc(key).get();
-      if(doc.exists) return doc.data().value;
-      return fallback;
-    }catch(err){
-      console.error('Firestore load failed for', key, err);
-      try{
-        const raw = localStorage.getItem('nm_' + key);
-        return raw ? JSON.parse(raw) : fallback;
-      }catch(err2){
-        return fallback;
-      }
-    }
-  }
-  async function saveShared(key, value){
-    let ok = false;
-    try{
-      await nmDb.collection('navya_medico').doc(key).set({ value, updatedAt: Date.now() });
-      ok = true;
-    }catch(err){
-      console.error('Firestore save failed for', key, err);
-    }
-    try{
-      localStorage.setItem('nm_' + key, JSON.stringify(value));
-    }catch(err2){
-      console.error('localStorage save failed', err2);
-    }
-    return ok;
-  }
-
-  const DEFAULT_CATALOG = [
-    { id:'p1', name:'Paracetamol 500mg', category:'otc', pack:'Strip of 10 tablets', mrp:20, discount:0, batch:'', expiry:'', rx:false },
-    { id:'p2', name:'Dolo 650', category:'otc', pack:'Strip of 15 tablets', mrp:30, discount:0, batch:'', expiry:'', rx:false },
-    { id:'p3', name:'ORS Powder', category:'otc', pack:'Sachet, 21g', mrp:15, discount:0, batch:'', expiry:'', rx:false },
-    { id:'p4', name:'Azithromycin 500mg', category:'prescription', pack:'Strip of 5 tablets', mrp:95, discount:0, batch:'', expiry:'', rx:true },
-    { id:'p5', name:'Amoxicillin 500mg', category:'prescription', pack:'Strip of 10 capsules', mrp:60, discount:0, batch:'', expiry:'', rx:true },
-    { id:'p6', name:'Chyawanprash', category:'ayurvedic', pack:'Jar, 500g', mrp:180, discount:0, batch:'', expiry:'', rx:false },
-    { id:'p7', name:'Ashwagandha Capsules', category:'ayurvedic', pack:'Bottle of 60', mrp:220, discount:0, batch:'', expiry:'', rx:false },
-    { id:'p8', name:'Digital BP Monitor', category:'surgical', pack:'1 unit', mrp:1200, discount:0, batch:'', expiry:'', rx:false },
-    { id:'p9', name:'Glucometer Kit', category:'surgical', pack:'1 unit + 10 strips', mrp:950, discount:0, batch:'', expiry:'', rx:false },
-    { id:'p10', name:'Baby Diapers (M)', category:'baby', pack:'Pack of 10', mrp:250, discount:0, batch:'', expiry:'', rx:false },
-    { id:'p11', name:'Multivitamin Tablets', category:'otc', pack:'Strip of 15', mrp:90, discount:0, batch:'', expiry:'', rx:false }
-  ];
-
   let catalog = [];
   let settings = { upiId:'' };
+  let sessionUser = null;
+  let dataUnsubs = [];
+  let catalogReady = false, settingsReady = false, placingOrder = false;
+  let lastOrderId = '';
+  const isActive = user => !!user && sessionUser === user && auth.currentUser === user;
+  const canCheckout = () => isActive(sessionUser) && catalogReady && settingsReady;
+  function refreshCheckoutAccess(){
+    document.getElementById('placeOrderBtn').disabled = !canCheckout() || placingOrder;
+  }
 
   function finalPrice(p){
     const disc = Number(p.discount) || 0;
@@ -913,14 +882,14 @@
 
   function renderProducts(){
     if(catalog.length === 0){
-      productGrid.innerHTML = '<div class="cart-empty">No medicines listed yet. Shop owner can add them via "Manage medicines" below.</div>';
+      productGrid.innerHTML = '<div class="cart-empty">No medicines available yet. Please try again later.</div>';
       return;
     }
     productGrid.innerHTML = catalog.map(p => {
       const price = finalPrice(p);
-      const mrpHtml = (p.discount > 0) ? `<span class="p-mrp">₹${p.mrp}</span>` : '';
-      const saveHtml = (p.discount > 0) ? `<span class="p-save">${p.discount}% off</span>` : '';
-      const ribbonHtml = (p.discount > 0) ? `<span class="p-save-ribbon">${p.discount}% OFF</span>` : '';
+      const mrpHtml = (p.discount > 0) ? `<span class="p-mrp">₹${escapeHtml(p.mrp)}</span>` : '';
+      const saveHtml = (p.discount > 0) ? `<span class="p-save">${escapeHtml(p.discount)}% off</span>` : '';
+      const ribbonHtml = (p.discount > 0) ? `<span class="p-save-ribbon">${escapeHtml(p.discount)}% OFF</span>` : '';
       const rxHtml = p.rx ? `<span class="p-rx">Rx required</span>` : '';
       const expHtml = p.expiry ? `<span class="p-exp mono">Exp ${escapeHtml(p.expiry)}</span>` : '';
       const catLabel = { otc:'OTC', prescription:'PRESCRIPTION', ayurvedic:'AYURVEDIC', surgical:'SURGICAL', baby:'BABY CARE' }[p.category] || p.category.toUpperCase();
@@ -934,10 +903,10 @@
             <div class="qty-stepper"><button class="qty-dec">−</button><span class="qty-val">1</span><button class="qty-inc">+</button></div>
             <button class="add-btn">Add</button>
           </div>`;
-      return `<div class="product-card" data-category="${p.category}" data-id="${p.id}" data-name="${escapeHtml(p.name)}" data-pack="${escapeHtml(p.pack)}" data-price="${price}">
+      return `<div class="product-card" data-category="${escapeHtml(p.category)}" data-id="${escapeHtml(p.id)}" data-name="${escapeHtml(p.name)}" data-pack="${escapeHtml(p.pack)}" data-price="${price}">
         <div class="p-image">${emoji}${ribbonHtml}</div>
         <div class="p-body">
-          <span class="p-cat">${catLabel}</span>
+          <span class="p-cat">${escapeHtml(catLabel)}</span>
           <h4>${escapeHtml(p.name)}</h4>
           <span class="p-pack">${escapeHtml(p.pack)}</span>
           ${rxHtml}${stockBadge}
@@ -950,34 +919,32 @@
     if(typeof applyProductFilters === 'function') applyProductFilters();
   }
 
-  async function initCatalogue(){
-    // one-time seed if the catalogue doc doesn't exist yet
-    let seedCheck = await loadShared('catalog', null);
-    if(!seedCheck){
-      catalog = DEFAULT_CATALOG;
-      await saveShared('catalog', catalog);
-    }
-
-    // live sync: any device that updates the catalogue instantly reflects here
-    nmDb.collection('navya_medico').doc('catalog').onSnapshot(doc => {
-      if(doc.exists){
-        catalog = doc.data().value || [];
-        renderProducts();
-        if(typeof renderMedTable === 'function' && adminUnlocked) renderMedTable();
-        updateUpiVisibility();
-      }
-    }, err => {
-      console.error('Catalogue live-sync error', err);
-    });
-
-    nmDb.collection('navya_medico').doc('settings').onSnapshot(doc => {
-      settings = (doc.exists && doc.data().value) ? doc.data().value : { upiId:'' };
-      updateUpiVisibility();
-    }, err => {
-      console.error('Settings live-sync error', err);
-    });
+  function initCatalogue(user){
+    const fail = key => {
+      if(!isActive(user)) return;
+      if(key === 'catalog'){ catalogReady = false; catalog = []; renderProducts(); }
+      else { settingsReady = false; settings = {upiId:''}; }
+      refreshCheckoutAccess(); updateUpiVisibility();
+    };
+    dataUnsubs.push(nmDb.collection('navya_medico').doc('catalog').onSnapshot(
+      {includeMetadataChanges:true}, doc => {
+        if(!isActive(user)) return;
+        if(doc.metadata.fromCache || !doc.exists || !Array.isArray(doc.data().value)){ fail('catalog'); return; }
+        catalog = doc.data().value.filter(p => p && typeof p.id === 'string' &&
+          typeof p.name === 'string' && typeof p.category === 'string');
+        catalogReady = true;
+        renderProducts(); refreshCheckoutAccess(); updateUpiVisibility();
+      }, () => fail('catalog')));
+    dataUnsubs.push(nmDb.collection('navya_medico').doc('settings').onSnapshot(
+      {includeMetadataChanges:true}, doc => {
+        if(!isActive(user)) return;
+        if(doc.metadata.fromCache){ fail('settings'); return; }
+        const value = doc.exists && doc.data().value;
+        settings = {upiId:value && typeof value.upiId === 'string' ? value.upiId : ''};
+        settingsReady = true;
+        refreshCheckoutAccess(); updateUpiVisibility();
+      }, () => fail('settings')));
   }
-  initCatalogue();
 
   // ---------- Order catalogue: category filters + search ----------
   const filterTabs = document.getElementById('filterTabs');
@@ -1027,7 +994,7 @@
 
   // ---------- Cart state ----------
   const MIN_ORDER_VALUE = 2000;
-  const cart = {};
+  const cart = Object.create(null);
   const cartFab = document.getElementById('cartFab');
   const cartFabHeader = document.getElementById('cartFabHeader');
   const cartBadgeHeader = document.getElementById('cartBadgeHeader');
@@ -1054,6 +1021,15 @@
     return Object.values(cart).reduce((sum, it) => sum + it.price * it.qty, 0);
   }
 
+  function cartMatchesCatalogue(items){
+    return items.length > 0 && items.length <= 5 && items.every(it => {
+      const p = catalog.find(m=>m.id===it.id);
+      return !!p && Number.isInteger(it.qty) && it.qty >= 1 && it.qty <= 50 &&
+        Number.isFinite(it.price) && it.price >= 0 && it.price === finalPrice(p) &&
+        (p.stock == null || p.stock === '' || Number(p.stock) >= it.qty);
+    });
+  }
+
   function buildUpiUrl(amount){
     return `upi://pay?pa=${encodeURIComponent(settings.upiId)}&pn=${encodeURIComponent('Navya Medico')}&am=${amount}&cu=INR&tn=${encodeURIComponent('Order from website')}`;
   }
@@ -1061,7 +1037,7 @@
   function renderUpiQr(amount){
     const box = document.getElementById('qrCodeCanvas');
     box.innerHTML = '';
-    if(typeof QRCode === 'undefined' || !amount) return;
+    if(!canCheckout() || !settings.upiId || !cartMatchesCatalogue(Object.values(cart)) || typeof QRCode === 'undefined' || !amount) return;
     new QRCode(box, {
       text: buildUpiUrl(amount),
       width: 200, height: 200,
@@ -1073,12 +1049,14 @@
   function updateUpiVisibility(){
     const total = cartTotal();
     const payOnlineOption = document.getElementById('payOnlineOption');
-    if(settings.upiId && total > 0){
+    if(canCheckout() && settings.upiId && total > 0 && cartMatchesCatalogue(Object.values(cart))){
       payOnlineOption.classList.remove('disabled');
       upiAmountEl.textContent = total;
       if(upiQrBox.style.display === 'block') renderUpiQr(total);
     } else {
       payOnlineOption.classList.add('disabled');
+      document.getElementById('qrCodeCanvas').textContent = '';
+      upiQrBox.style.display = 'none';
       const codRadio = document.querySelector('input[name="payMethod"][value="cod"]');
       const upiRadio = document.querySelector('input[name="payMethod"][value="upi"]');
       if(upiRadio && upiRadio.checked && codRadio){
@@ -1099,7 +1077,7 @@
   upiQrToggle.addEventListener('click', () => {
     const opening = upiQrBox.style.display !== 'block';
     upiQrBox.style.display = opening ? 'block' : 'none';
-    if(opening) renderUpiQr(cartTotal());
+    if(opening && canCheckout() && settings.upiId) renderUpiQr(cartTotal());
   });
 
   function resetCheckoutView(){
@@ -1124,10 +1102,10 @@
     let total = 0;
     const rows = items.map(it => {
       total += it.price * it.qty;
-      return `<div class="cart-item" data-id="${it.id}">
+      return `<div class="cart-item" data-id="${escapeHtml(it.id)}">
         <div class="ci-info">
-          <div class="ci-name">${it.name}</div>
-          <div class="ci-pack">${it.pack} · ₹${it.price} each</div>
+          <div class="ci-name">${escapeHtml(it.name)}</div>
+          <div class="ci-pack">${escapeHtml(it.pack)} · ₹${it.price} each</div>
           <div class="qty-stepper" style="margin-top:6px;">
             <button class="ci-dec" aria-label="Decrease quantity">−</button><span class="qty-val">${it.qty}</span><button class="ci-inc" aria-label="Increase quantity">+</button>
           </div>
@@ -1173,8 +1151,12 @@
       const name = card.dataset.name;
       const pack = card.dataset.pack;
       const price = parseFloat(card.dataset.price);
+      if(!cart[id] && Object.keys(cart).length >= 5){
+        showToast('At most 5 different products per order. Please place another order or contact the store.', true);
+        return;
+      }
       if(cart[id]){
-        cart[id].qty += qty;
+        cart[id].qty = Math.min(cart[id].qty + qty, 50);
       } else {
         cart[id] = { id, name, pack, price, qty };
       }
@@ -1190,10 +1172,11 @@
 
   // ---------- Place order (website checkout, no WhatsApp) ----------
   function generateOrderId(){
-    return 'NM' + Date.now().toString().slice(-8);
+    return 'NM' + nmDb.collection('orders').doc().id;
   }
 
-  async function saveOrder(order){
+  async function saveOrder(order, user){
+    if(!isActive(user) || !canCheckout() || order.userId !== user.uid) return false;
     try{
       await nmDb.collection('orders').doc(order.id).set(order);
       return true;
@@ -1211,24 +1194,32 @@
   }
 
   document.getElementById('placeOrderBtn').addEventListener('click', async () => {
+    const user = sessionUser;
+    if(!canCheckout() || placingOrder) { showToast('Please wait for a secure connection before placing an order.', true); return; }
     const items = Object.values(cart);
     if(items.length === 0) return;
+    if(items.length > 5){ showToast('Please place at most 5 different products in one order.', true); return; }
 
     const name = document.getElementById('custName').value.trim();
     const phone = document.getElementById('custPhone').value.trim();
     const address = document.getElementById('custAddress').value.trim();
 
-    if(!name || !phone){
+    if(!name || name.length > 120 || !phone || phone.length > 30 || address.length > 1000){
       showToast('Please add your name and phone number so we can confirm your order.', true);
       return;
     }
 
+    if(!cartMatchesCatalogue(items)){
+      showToast('Catalogue or stock changed. Please update your cart before ordering.', true);
+      return;
+    }
     let total = 0;
     const orderItems = items.map(it => {
       total += it.price * it.qty;
-      return { name: it.name, pack: it.pack, price: it.price, qty: it.qty };
+      return { productId: it.id, name: it.name, pack: it.pack, price: it.price, qty: it.qty };
     });
 
+    if(total > 10000000){ showToast("Order value is too high. Please contact the store.", true); return; }
     if(total < MIN_ORDER_VALUE){
       showToast(`Minimum order for wholesale is ₹${MIN_ORDER_VALUE}. Your cart is ₹${total} — please add more items.`, true);
       return;
@@ -1241,12 +1232,14 @@
     }
 
     const btn = document.getElementById('placeOrderBtn');
-    btn.disabled = true;
+    placingOrder = true;
+    refreshCheckoutAccess();
     btn.textContent = 'Placing order…';
 
     const orderId = generateOrderId();
     const order = {
       id: orderId,
+      userId: user.uid,
       store: 'wholesale',
       items: orderItems,
       total,
@@ -1258,8 +1251,10 @@
       createdAt: Date.now()
     };
 
-    const ok = await saveOrder(order);
-    btn.disabled = false;
+    const ok = await saveOrder(order, user);
+    if(!isActive(user)) return;
+    placingOrder = false;
+    refreshCheckoutAccess();
     btn.textContent = '✅ Place Order';
 
     if(!ok){
@@ -1274,7 +1269,7 @@
     document.getElementById('ocOrderId').textContent = orderId;
     document.getElementById('checkoutForm').style.display = 'none';
     document.getElementById('orderConfirm').style.display = 'block';
-    localStorage.setItem('nm_last_order', orderId);
+    lastOrderId = orderId;
 
     clearCartAfterOrder();
   });
@@ -1297,7 +1292,7 @@
   // ---------- Pay via UPI (immediate pay button inside checkout) ----------
   upiPayBtn.addEventListener('click', () => {
     const total = cartTotal();
-    if(total === 0 || !settings.upiId) return;
+    if(!canCheckout() || total === 0 || !settings.upiId || !cartMatchesCatalogue(Object.values(cart))) return;
     if(total < MIN_ORDER_VALUE){
       showToast(`Minimum order for wholesale is ₹${MIN_ORDER_VALUE}.`, true);
       return;
@@ -1317,40 +1312,48 @@
     }
   }
   function closeTrackModal(){
+    ++trackVersion;
+    document.getElementById('trackResult').textContent = '';
+    document.getElementById('trackResult').style.display = 'none';
     trackOverlay.classList.remove('open');
     trackPanel.classList.remove('open');
   }
   document.getElementById('trackOpenBtn').addEventListener('click', () => {
-    const last = localStorage.getItem('nm_last_order') || '';
+    const last = lastOrderId;
     openTrackModal(last);
   });
   document.getElementById('trackCloseBtn').addEventListener('click', closeTrackModal);
   trackOverlay.addEventListener('click', closeTrackModal);
 
+  let trackVersion = 0;
   async function lookupOrder(id){
+    const user = sessionUser;
+    if(!isActive(user)) return;
+    const version = ++trackVersion;
     const resultBox = document.getElementById('trackResult');
-    if(!id){
+    if(!id || !/^NM(?:[A-Za-z0-9]{20}|[0-9]{8})$/.test(id.trim())){
       resultBox.style.display = 'none';
       return;
     }
     resultBox.style.display = 'block';
     resultBox.innerHTML = 'Looking up order…';
     try{
-      const doc = await nmDb.collection('orders').doc(id.trim()).get();
-      if(!doc.exists){
+      const doc = await nmDb.collection('orders').doc(id.trim()).get({source:'server'});
+      if(!isActive(user) || version !== trackVersion) return;
+      if(!doc.exists || doc.data().userId !== user.uid){
         resultBox.innerHTML = 'No order found with this ID. Please check and try again.';
         return;
       }
       const o = doc.data();
-      const itemLines = (o.items || []).map(it => `${it.name} x${it.qty}`).join(', ');
+      const itemLines = (Array.isArray(o.items) ? o.items : []).filter(it=>it && typeof it === 'object').map(it => `${it.name} x${it.qty}`).join(', ');
       resultBox.innerHTML = `
         <span class="tr-status">${escapeHtml(o.status || 'Placed')}</span>
-        <div><b>₹${o.total}</b> · ${o.payMethod === 'upi' ? 'Paid online' : 'Cash on Delivery'}</div>
+        <div><b>₹${escapeHtml(o.total)}</b> · ${o.payMethod === 'upi' ? 'UPI — payment not verified' : 'Cash on Delivery'}</div>
         <div style="color:var(--ink-soft);margin-top:4px;">${escapeHtml(itemLines)}</div>
       `;
     }catch(err){
-      console.error('Track lookup failed', err);
-      resultBox.innerHTML = 'Could not check status right now — please try again in a moment.';
+      if(!isActive(user) || version !== trackVersion) return;
+      resultBox.textContent = 'Order not available for this account, or connection failed.';
     }
   }
 
@@ -1358,103 +1361,101 @@
     lookupOrder(document.getElementById('trackOrderId').value);
   });
 
-  // ---------- Customer phone login (no OTP — remembers number on this device) ----------
-  const CUSTOMER_PHONE_KEY = 'nm_customer_phone';
+  // ---------- Firebase-authenticated customer account ----------
   const accountOverlay = document.getElementById('accountOverlay');
   const accountPanel = document.getElementById('accountPanel');
   const loginOpenBtn = document.getElementById('loginOpenBtn');
   let myOrdersUnsub = null;
+  let accountVersion = 0;
+  const listEl = document.getElementById('myOrdersList');
 
-  function getLoggedInPhone(){
-    return localStorage.getItem(CUSTOMER_PHONE_KEY) || '';
+  function stopMyOrders(){
+    ++accountVersion;
+    if(myOrdersUnsub){ myOrdersUnsub(); myOrdersUnsub = null; }
+    listEl.textContent = '';
   }
-
   function openAccountModal(){
+    if(!isActive(sessionUser)) return;
     accountOverlay.classList.add('open');
     accountPanel.classList.add('open');
-    refreshAccountView();
+    stopMyOrders();
+    const user = sessionUser, version = accountVersion;
+    document.getElementById('loginView').style.display = 'none';
+    document.getElementById('accountView').style.display = 'block';
+    document.getElementById('accountEmailDisplay').textContent = user.email || 'Customer';
+    listEl.textContent = 'Loading your orders…';
+    myOrdersUnsub = nmDb.collection('orders').where('userId', '==', user.uid).onSnapshot(
+      {includeMetadataChanges:true}, snap => {
+        if(!isActive(user) || version !== accountVersion) return;
+        if(snap.metadata.fromCache){ listEl.textContent = 'Waiting for a secure connection…'; return; }
+        const list = snap.docs.map(d => ({...d.data(),id:d.id})).filter(o=>o.userId === user.uid)
+          .sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
+        listEl.innerHTML = list.length ? list.map(o => {
+          const itemsSummary = (Array.isArray(o.items) ? o.items : []).filter(it=>it && typeof it === 'object')
+            .map(it => escapeHtml(it.name) + ' x' + escapeHtml(it.qty)).join(', ');
+          return '<div class="my-order-item"><div class="mo-top"><span class="mo-id">' +
+            escapeHtml(o.id) + '</span><span class="mo-status">' + escapeHtml(o.status || 'Placed') +
+            '</span></div><div class="mo-items">' + itemsSummary +
+            '</div><div style="margin-top:4px;font-weight:600;color:var(--pine);">₹' +
+            escapeHtml(o.total) + '</div></div>';
+        }).join('') : 'No orders yet for this account.';
+      }, () => {
+        if(isActive(user) && version === accountVersion) listEl.textContent = 'Could not load orders.';
+      });
   }
   function closeAccountModal(){
     accountOverlay.classList.remove('open');
     accountPanel.classList.remove('open');
+    stopMyOrders();
   }
   loginOpenBtn.addEventListener('click', openAccountModal);
   document.getElementById('accountCloseBtn').addEventListener('click', closeAccountModal);
   accountOverlay.addEventListener('click', closeAccountModal);
 
-  function refreshAccountView(){
-    const phone = getLoggedInPhone();
-    if(phone){
-      document.getElementById('loginView').style.display = 'none';
-      document.getElementById('accountView').style.display = 'block';
-      document.getElementById('accountPhoneDisplay').textContent = phone;
-      subscribeMyOrders(phone);
-    } else {
-      document.getElementById('loginView').style.display = 'block';
-      document.getElementById('accountView').style.display = 'none';
-      if(myOrdersUnsub){ myOrdersUnsub(); myOrdersUnsub = null; }
-    }
-  }
-
-  function subscribeMyOrders(phone){
-    if(myOrdersUnsub) myOrdersUnsub();
-    const listEl = document.getElementById('myOrdersList');
-    listEl.innerHTML = 'Loading your orders…';
-    myOrdersUnsub = nmDb.collection('orders').where('phone', '==', phone).onSnapshot(snap => {
-      const list = snap.docs.map(d => d.data()).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-      if(list.length === 0){
-        listEl.innerHTML = '<div style="color:var(--ink-soft);font-size:12.5px;">No orders yet with this number.</div>';
-        return;
-      }
-      listEl.innerHTML = list.map(o => {
-        const itemsSummary = (o.items || []).map(it => `${escapeHtml(it.name)} x${it.qty}`).join(', ');
-        return `<div class="my-order-item">
-          <div class="mo-top"><span class="mo-id">${escapeHtml(o.id)}</span><span class="mo-status">${escapeHtml(o.status || 'Placed')}</span></div>
-          <div class="mo-items">${itemsSummary}</div>
-          <div style="margin-top:4px;font-weight:600;color:var(--pine);">₹${o.total}</div>
-        </div>`;
-      }).join('');
-    }, err => {
-      console.error('My orders sync error', err);
-      listEl.innerHTML = 'Could not load orders right now.';
-    });
-  }
-
-  document.getElementById('loginSubmitBtn').addEventListener('click', () => {
-    const phone = document.getElementById('loginPhoneInput').value.trim();
-    if(!phone){
-      showToast('Please enter a phone number.', true);
-      return;
-    }
-    localStorage.setItem(CUSTOMER_PHONE_KEY, phone);
-    updateLoginTriggerLabel();
-    refreshAccountView();
-    prefillCheckoutFromAccount();
-  });
-
-  document.getElementById('logoutBtn').addEventListener('click', () => {
-    localStorage.removeItem(CUSTOMER_PHONE_KEY);
-    document.getElementById('loginPhoneInput').value = '';
-    updateLoginTriggerLabel();
-    refreshAccountView();
-  });
-
-  function updateLoginTriggerLabel(){
-    const phone = getLoggedInPhone();
-    loginOpenBtn.textContent = phone ? `Hi, ${phone}` : 'Login';
-  }
-
   function prefillCheckoutFromAccount(){
-    const phone = getLoggedInPhone();
-    if(phone && !document.getElementById('custPhone').value){
-      document.getElementById('custPhone').value = phone;
-    }
+    if(isActive(sessionUser) && !document.getElementById('custName').value)
+      document.getElementById('custName').value = sessionUser.displayName || '';
   }
-
-  updateLoginTriggerLabel();
-  prefillCheckoutFromAccount();
-
-  renderCart();
+  function cleanSession(){
+    sessionUser = null;
+    catalogReady = settingsReady = placingOrder = false;
+    ++trackVersion;
+    for(const unsub of dataUnsubs.splice(0)) unsub();
+    closeAccountModal(); closeTrackModal(); closeCart();
+    catalog = []; settings = {upiId:''}; lastOrderId = '';
+    Object.keys(cart).forEach(key=>delete cart[key]);
+    for(const id of ['custName','custPhone','custAddress','trackOrderId'])
+      document.getElementById(id).value = '';
+    for(const id of ['accountEmailDisplay','ocOrderId','trackResult','qrCodeCanvas'])
+      document.getElementById(id).textContent = '';
+    const toast = document.getElementById('nmToast');
+    if(toast){ clearTimeout(toast._timer); toast.textContent=''; toast.className='toast'; }
+    resetCheckoutView(); renderProducts(); renderCart(); refreshCheckoutAccess();
+    document.body.style.visibility = 'hidden';
+  }
+  let signingOut = false;
+  document.getElementById('logoutBtn').addEventListener('click', async () => {
+    signingOut = true;
+    cleanSession();
+    try { await auth.signOut(); location.replace('login.html'); }
+    catch(err){ signingOut = false; location.reload(); }
+  });
+  try {
+    // Discard the old unverified phone identity and shared order ID.
+    ['nm_customer_phone','nm_last_order','nm_catalog','nm_settings'].forEach(k=>localStorage.removeItem(k));
+  } catch(err) {}
+  refreshCheckoutAccess();
+  auth.onAuthStateChanged(user => {
+    if(signingOut) return;
+    if(user && isActive(user)) return;
+    cleanSession();
+    if(!user){ location.replace('login.html'); return; }
+    sessionUser = user;
+    loginOpenBtn.textContent = 'My account';
+    prefillCheckoutFromAccount();
+    initCatalogue(user);
+    document.body.style.visibility = 'visible';
+  }, () => { cleanSession(); location.replace('login.html'); });
 
 </script>
 
