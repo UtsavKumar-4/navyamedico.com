@@ -31,3 +31,6 @@ The emulator test intentionally uses project `demo-navya-migration` and creates 
 4. Test staging/mobile/browser flows using two separate customer accounts and the admin account, including own/foreign/legacy tracking, order placement, no cached data after logout, UPI settings and manual payment.
 5. Review the five-product cap and manual verification workflow with the store owner. Do not deploy if the store needs automatic order/payment verification; implement a trusted backend first.
 6. Only with explicit owner approval, coordinate the revised rules and matching site release together. Confirm the deployment target is `navya-medico` and that no existing preview or workflow auto-publishes. Keep a rollback plan that never broadens access (deny-all if needed); reverting to the old public order reads is unsafe.
+
+## Local browser staging follow-up
+See STAGING-REPORT.md for the isolated browser results (18 checks passed), fixes to duplicate login redirects and mobile header controls, and the still-unverified Google OAuth popup. No deployment performed.

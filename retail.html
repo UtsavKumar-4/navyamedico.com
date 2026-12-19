@@ -507,6 +507,11 @@
     .brand-text .sub{display:none;}
   }
 
+  @media (max-width:700px){
+    .topbar-inner{flex-wrap:wrap;gap:8px;}
+    .topbar-actions{width:100%;justify-content:space-between;flex-wrap:wrap;gap:8px;}
+    .topbar-actions .track-trigger,.topbar-actions .login-trigger{display:inline-flex;align-items:center;min-height:40px;}
+  }
   @media (prefers-reduced-motion: reduce){
     *{transition:none !important;}
   }
