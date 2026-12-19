@@ -33,20 +33,20 @@ function fixture(file){
   }
   const auth={currentUser:null,onAuthStateChanged(fn){observer=fn;},async signOut(){emit(null);}};
   const location={replace:url=>redirects.push(url),reload(){}};
-  const context=vm.createContext({document,location,window:{location},firebase:{initializeApp(){},auth:()=>auth,firestore:()=>({collection:ref})},
+  const context=vm.createContext({document,location,window:{location},firebase:{initializeApp(){},app:()=>({functions:()=>({httpsCallable:name=>async data=>{writes.push({key:name,data});return {data:{id:data.id}};}})}),auth:()=>auth,firestore:()=>({collection:ref})},
     console:{error(){}},localStorage:{removeItem(){}},setTimeout:()=>0,clearTimeout(){}});
   for(const [,script] of html.matchAll(/<script>([\s\S]*?)<\/script>/g))vm.runInContext(script,context);
   function emit(u){auth.currentUser=u;observer(u);}
   const click=id=>el(id).handlers.click();
   const active=()=>subscriptions.filter(x=>!x.closed);
-  const snapshot=(value,fromCache=false)=>({exists:true,metadata:{fromCache},data:()=>({value})});
+  const snapshot=(value,fromCache=false)=>Array.isArray(value)?({metadata:{fromCache},docs:value.map(v=>({id:v.id,data:()=>({pack:'10',pricePaise:v.mrp*100,...v})}))}):({exists:true,metadata:{fromCache},data:()=>({value})});
   const addItem=()=>vm.runInContext("cart.p1={id:'p1',name:'Sample',pack:'10',price:2500,qty:1};renderCart()",context);
   function ready(){
     if(file==='wholesale.html'){
       const permission=active().find(x=>x.key==='wholesale_access/alice');
-      if(permission&&!active().some(x=>x.key.endsWith('/wholesale_catalog')))permission.next({exists:true,metadata:{fromCache:false},data:()=>({approved:true,email:user.email})});
+      if(permission&&!active().some(x=>x.key==='wholesale_products'))permission.next({exists:true,metadata:{fromCache:false},data:()=>({approved:true,email:user.email})});
     }
-    const cat=active().find(x=>(x.key.endsWith('/catalog')||x.key.endsWith('/wholesale_catalog'))||x.key.endsWith('/wholesale_catalog')),set=active().find(x=>x.key.endsWith('/settings'));
+    const cat=active().find(x=>(x.key==='retail_products'||x.key==='wholesale_products')||x.key==='wholesale_products'),set=active().find(x=>x.key.endsWith('/settings'));
     cat.next(snapshot([{id:'p1',name:'Sample',category:'otc',pack:'10',mrp:2500,stock:10}]));
     set.next(snapshot({upiId:'store@upi'}));
     addItem();
@@ -71,12 +71,12 @@ for(const file of ['retail.html','wholesale.html']){
     f.el('custPhone').value='9999999999';f.el('custAddress').value='Pickup';
     await f.click('placeOrderBtn');
     assert.equal(f.writes.length,1);
-    const {key,data}=f.writes[0];assert.equal(key,'orders/'+orderId);assert.equal(data.userId,'alice');
+    const {key,data}=f.writes[0];assert.equal(key,'placeOnlineOrder');assert.equal(data.id,orderId);assert.equal(data.userId,undefined);
     assert.equal(data.store,file.startsWith('retail')?'retail':'wholesale');
-    assert.equal(data.paymentStatus,'Cash on Delivery');assert.equal(data.items[0].productId,'p1');
+    assert.equal(data.payMethod,'cod');assert.equal(data.items[0].productId,'p1');
     f.click('loginOpenBtn');const sub=f.active().find(x=>x.key==='orders');
     assert.equal(sub.filter.field,'userId');assert.equal(sub.filter.value,'alice');
-    sub.next({metadata:{fromCache:false},docs:[{id:orderId,data:()=>({...data,name:'other',items:[{name:'<img src=x>',qty:1}]})}]});
+    sub.next({metadata:{fromCache:false},docs:[{id:orderId,data:()=>({...data,userId:'alice',name:'other',items:[{name:'<img src=x>',qty:1}]})}]});
     assert.match(f.el('myOrdersList').innerHTML,/&lt;img src=x&gt;/);
     await f.click('logoutBtn');
     assert.equal(f.active().length,0);assert.equal(f.el('myOrdersList').textContent,'');
@@ -92,8 +92,8 @@ for(const file of ['retail.html','wholesale.html']){
     f.click('trackLookupBtn');await new Promise(r=>setImmediate(r));
     assert.match(f.el('trackResult').innerHTML,/No order found/);
     assert.equal(f.reads[0].opts.source,'server');
-    f.active().find(x=>(x.key.endsWith('/catalog')||x.key.endsWith('/wholesale_catalog'))).next(f.snapshot([{id:'p1',name:'Sample',category:'otc',mrp:3000,stock:10}]));
-    f.el('custPhone').value='9999999999';
+    f.active().find(x=>(x.key==='retail_products'||x.key==='wholesale_products')).next(f.snapshot([{id:'p1',name:'Sample',category:'otc',mrp:3000,stock:10}]));
+    f.el('custPhone').value='9999999999';f.el('custAddress').value='Pickup';
     await f.click('placeOrderBtn');assert.equal(f.writes.length,0);
   });
 }
@@ -103,7 +103,7 @@ for(const file of ['retail.html','wholesale.html']){
   const f=fixture(file);f.emit(user);f.ready();
   f.el('custPhone').value='abcdefghi';f.el('custAddress').value='Pickup';await f.click('placeOrderBtn');assert.equal(f.writes.length,0);
   f.el('custPhone').value='9999999999';f.el('custAddress').value='';await f.click('placeOrderBtn');assert.equal(f.writes.length,0);
-  f.el('custAddress').value='Pickup';const cat=f.active().find(x=>(x.key.endsWith('/catalog')||x.key.endsWith('/wholesale_catalog')));
+  f.el('custAddress').value='Pickup';const cat=f.active().find(x=>(x.key==='retail_products'||x.key==='wholesale_products'));
   const product={id:'p1',name:'Sample',category:'otc',pack:'10',mrp:2500,stock:10};
   for(const patch of [{expiry:'2000-01'},{stock:null},{stock:0},{name:'Changed'},{pack:'20'}]){
    cat.next(f.snapshot([{...product,...patch}]));await f.click('placeOrderBtn');assert.equal(f.writes.length,0);

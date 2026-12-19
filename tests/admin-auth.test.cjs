@@ -31,7 +31,7 @@ function fixture() {
   let observer;
   const auth = {currentUser:null,onIdTokenChanged(fn){observer=fn;},
     signInWithEmailAndPassword:async()=>{},signOut:async()=>{await emit(null);}};
-  const context=vm.createContext({document,firebase:{initializeApp(){},auth:()=>auth,
+  const context=vm.createContext({document,window:{confirm:()=>true},firebase:{initializeApp(){},app:()=>({functions:()=>({httpsCallable:name=>async data=>{writes.push({key:name,value:data});return {data:{status:data.status}};}})}),auth:()=>auth,
     firestore:()=>({collection:ref,runTransaction:async fn=>fn({get:async()=>({exists:true,data:()=>({updatedAt:1})}),set:(r,value)=>r.set(value)})})},console:{error(){}},setTimeout:()=>0,clearTimeout(){}});
   for(const [,script] of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) vm.runInContext(script,context);
   async function emit(u){auth.currentUser=u;await observer(u);}
@@ -54,13 +54,11 @@ test('unauthorized and insufficient claims never attach Firestore listeners or w
 });
 test('verified claimed admin attaches once; ignores cached state; writes after server snapshots; logout clears and detaches',async()=>{
   const f=fixture(),u=user();await f.emit(u);
-  assert.equal(f.active().length,4);assert.equal(f.el('adminMain').style.display,'block');
-  await f.emit(u);assert.equal(f.listeners.length,4);
-  const [catalog,wholesale,settings,orders]=f.active();
+  assert.equal(f.active().length,2);assert.equal(f.el('adminMain').style.display,'block');
+  await f.emit(u);assert.equal(f.listeners.length,2);
+  const [settings,orders]=f.active();
   settings.next(f.snapshot({upiId:'cached'},true));await f.click('saveUpiBtn');
   assert.equal(f.writes.length,0);assert.equal(f.el('upiIdInput').value,'');
-  catalog.next(f.snapshot([{id:'p1',name:'<img src=x>',mrp:10,stock:10}]));
-  assert.match(f.el('medTableBody').innerHTML,/&lt;img src=x&gt;/);
   settings.next(f.snapshot({upiId:'existing'}));
   orders.next(f.orderSnapshot([{id:'doc1',data:()=>({id:'fake',name:'<script>',status:'Placed',total:10,items:[]})}]));
   assert.match(f.el('ordersTableBody').innerHTML,/doc1/);
@@ -68,21 +66,21 @@ test('verified claimed admin attaches once; ignores cached state; writes after s
   f.el('upiIdInput').value='merchant@upi';await f.click('saveUpiBtn');
   assert.equal(f.writes[0].key,'navya_medico/settings');
   f.el('medName').value='New';f.el('medMrp').value='20';await f.submit('medForm');
-  assert.equal(f.writes[1].key,'navya_medico/catalog');
+  assert.equal(f.writes.length,1);
   await f.el('ordersTableBody').handlers.change({target:{classList:{contains:()=>true},value:'Packed',closest:()=>({dataset:{orderId:'doc1'}})}});
-  assert.equal(f.writes[2].key,'orders/doc1');
+  assert.equal(f.writes[1].key,'changeOrderStatus');
   await f.click('adminLogoutBtn');
   assert.equal(f.active().length,0);assert.equal(f.el('adminMain').style.display,'none');
   assert.equal(f.el('upiIdInput').value,'');assert.equal(f.el('medTableBody').textContent,'');
   settings.next(f.snapshot({upiId:'stale'}));assert.equal(f.el('upiIdInput').value,'');
-  await f.click('saveUpiBtn');assert.equal(f.writes.length,3);
+  await f.click('saveUpiBtn');assert.equal(f.writes.length,2);
 });
 test('email verification and claim refresh',async()=>{
   const f=fixture();let sent=0,refreshed=0;
   const u=user({emailVerified:false,sendEmailVerification:async()=>{sent++},reload:async()=>{u.emailVerified=true},getIdToken:async force=>{assert.equal(force,true);refreshed++}});
   await f.emit(u);await f.click('sendVerificationBtn');assert.equal(sent,1);
   assert.equal(f.active().length,0);await f.click('refreshAccessBtn');assert.equal(refreshed,1);
-  assert.equal(f.active().length,4);
+  assert.equal(f.active().length,2);
 });
 test('revoked claim and Firestore errors clear access',async()=>{
   const f=fixture(),u=user();await f.emit(u);
@@ -98,29 +96,14 @@ test('pending token result after logout cannot reopen dashboard',async()=>{
   assert.equal(f.active().length,0);assert.equal(f.el('adminMain').style.display,'none');
 });
 
-test('admin cached snapshot revokes write readiness and invalid stock is rejected',async()=>{
- const f=fixture();await f.emit(user());
- const [catalog,wholesale,settings]=f.active();
- settings.next(f.snapshot({upiId:'store@upi'}));
- settings.next(f.snapshot({upiId:'store@upi'},true));
- await f.click('saveUpiBtn');assert.equal(f.writes.length,0);
- catalog.next(f.snapshot([]));f.el('medName').value='Sample';f.el('medMrp').value='500';f.el('medStock').value='1.5';
- await f.submit('medForm');assert.equal(f.writes.length,0);
+test('admin cached snapshot revokes write readiness and legacy catalogue editor is disabled',async()=>{
+ const f=fixture();await f.emit(user());const [settings]=f.active();
+ settings.next(f.snapshot({upiId:'store@upi'}));settings.next(f.snapshot({upiId:'store@upi'},true));
+ await f.click('saveUpiBtn');await f.submit('medForm');assert.equal(f.writes.length,0);
 });
-test('admin rejects concurrent shared document changes',async()=>{
- const f=fixture();await f.emit(user());const [catalog]=f.active();
- catalog.next({exists:true,metadata:{fromCache:false},data:()=>({value:[],updatedAt:2})});
- f.el('medName').value='Sample';f.el('medMrp').value='500';await f.submit('medForm');
- assert.equal(f.writes.length,0);
-});
-
-test('admin can approve and revoke dealer, and separate wholesale catalogue writes',async()=>{
- const f=fixture();await f.emit(user());const wholesale=f.active().find(x=>x.key.endsWith('/wholesale_catalog'));
- wholesale.next(f.snapshot([]));f.el('catalogMode').handlers.change({target:{value:'wholesale_catalog'}});
- f.el('medName').value='Wholesale product';f.el('medMrp').value='500';await f.submit('medForm');
- assert.equal(f.writes[0].key,'navya_medico/wholesale_catalog');
- f.el('dealerUid').value='dealer123';f.el('dealerEmail').value='dealer@example.com';await f.click('approveDealerBtn');
- assert.equal(f.writes[1].key,'wholesale_access/dealer123');assert.equal(f.writes[1].value.approved,true);
- await f.click('revokeDealerBtn');assert.equal(f.writes[2].deleted,true);
- await f.emit(null);await f.click('approveDealerBtn');assert.equal(f.writes.length,3);
+test('admin can approve and revoke dealer',async()=>{
+ const f=fixture();await f.emit(user());f.el('dealerUid').value='dealer123';f.el('dealerEmail').value='dealer@example.com';
+ await f.click('approveDealerBtn');assert.equal(f.writes[0].key,'wholesale_access/dealer123');assert.equal(f.writes[0].value.approved,true);
+ await f.click('revokeDealerBtn');assert.equal(f.writes[1].deleted,true);
+ await f.emit(null);await f.click('approveDealerBtn');assert.equal(f.writes.length,2);
 });

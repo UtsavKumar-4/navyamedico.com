@@ -520,6 +520,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-functions-compat.js"></script>
 <script>
   const firebaseConfig = {
     apiKey: "AIzaSyCIU2hoNW-WgsiOsFQTOtUSwgHoeb2NqrM",
@@ -698,7 +699,7 @@
 
       <div class="pay-method-choice">
         <label class="pay-option"><input type="radio" name="payMethod" value="cod" checked> Cash on Delivery</label>
-        <label class="pay-option" id="payOnlineOption"><input type="radio" name="payMethod" value="upi"> Pay Online (UPI — manual verification)</label>
+        <label class="pay-option" id="payOnlineOption"><input type="radio" name="payMethod" value="upi" disabled> UPI online (coming later)</label>
       </div>
 
       <div id="upiPayBlock" style="display:none;">
@@ -861,6 +862,7 @@
   let dataUnsubs = [];
   let catalogReady = false, settingsReady = false, placingOrder = false;
   let lastOrderId = '';
+  let pendingOrder = null;
   const isActive = user => !!user && sessionUser === user && auth.currentUser === user;
   const canCheckout = () => isActive(sessionUser) && catalogReady && settingsReady;
   function refreshCheckoutAccess(){
@@ -868,13 +870,12 @@
   }
 
   function finalPrice(p){
-    const disc = Number(p.discount) || 0;
-    return Math.round(Number(p.mrp) * (1 - disc / 100));
+    return Number.isSafeInteger(p.pricePaise) ? p.pricePaise/100 : NaN;
   }
 
   function isAvailable(p, qty = 1){
     if(!p || !Number.isInteger(qty) || qty < 1 || qty > 50 ||
-       !Number.isInteger(p.stock) || p.stock < qty ||
+       !Number.isInteger(p.stock) || p.stock < qty || !Number.isSafeInteger(p.pricePaise) || p.pricePaise<=0 || p.pricePaise>Math.round(p.mrp*100) ||
        typeof p.mrp !== 'number' || !Number.isFinite(p.mrp) || p.mrp <= 0 || p.mrp > 10000000 ||
        (p.discount != null && (typeof p.discount !== 'number' || !Number.isFinite(p.discount) || p.discount < 0 || p.discount > 100))) return false;
     if(p.expiry){
@@ -933,11 +934,11 @@
       else { settingsReady = false; settings = {upiId:''}; }
       refreshCheckoutAccess(); updateUpiVisibility();
     };
-    dataUnsubs.push(nmDb.collection('navya_medico').doc('catalog').onSnapshot(
+    dataUnsubs.push(nmDb.collection('retail_products').onSnapshot(
       {includeMetadataChanges:true}, doc => {
         if(!isActive(user)) return;
-        if((doc.metadata.fromCache || doc.metadata.hasPendingWrites) || !doc.exists || !Array.isArray(doc.data().value)){ fail('catalog'); return; }
-        catalog = doc.data().value.filter(p => p && typeof p.id === 'string' &&
+        if(doc.metadata.fromCache || doc.metadata.hasPendingWrites){ fail('catalog'); return; }
+        catalog = doc.docs.map(d=>({...d.data(),id:d.id})).filter(p => p && typeof p.id === 'string' &&
           typeof p.name === 'string' && p.name.trim() && p.name.length <= 240 && p.id.length > 0 && p.id.length <= 120 && typeof p.pack === 'string' && p.pack.length <= 240 && typeof p.category === 'string');
         const ids = new Set();
         catalog = catalog.filter(p => { const unique = !ids.has(p.id); ids.add(p.id); return unique; });
@@ -1027,13 +1028,13 @@
   cartOverlay.addEventListener('click', closeCart);
 
   function cartTotal(){
-    return Object.values(cart).reduce((sum, it) => sum + it.price * it.qty, 0);
+    return Object.values(cart).reduce((sum, it) => sum + Math.round(it.price*100)*it.qty, 0)/100;
   }
 
   function cartMatchesCatalogue(items){
-    return items.length > 0 && items.length <= 5 && items.every(it => {
+    return items.length > 0 && items.length <= 30 && items.every(it => {
       const p = catalog.find(m=>m.id===it.id);
-      return isAvailable(p, it.qty) && it.name === p.name && it.pack === p.pack && Number.isInteger(it.price) && it.price === finalPrice(p);
+      return isAvailable(p, it.qty) && it.name === p.name && it.pack === p.pack && Math.round(it.price*100) === p.pricePaise && it.price === finalPrice(p);
     });
   }
 
@@ -1056,7 +1057,7 @@
   function updateUpiVisibility(){
     const total = cartTotal();
     const payOnlineOption = document.getElementById('payOnlineOption');
-    if(canCheckout() && settings.upiId && total > 0 && cartMatchesCatalogue(Object.values(cart))){
+    if(false && canCheckout() && settings.upiId && total > 0 && cartMatchesCatalogue(Object.values(cart))){
       payOnlineOption.classList.remove('disabled');
       upiAmountEl.textContent = total;
       if(upiQrBox.style.display === 'block') renderUpiQr(total);
@@ -1108,7 +1109,7 @@
     resetCheckoutView();
     let total = 0;
     const rows = items.map(it => {
-      total += it.price * it.qty;
+      total += Math.round(it.price*100)*it.qty/100;
       return `<div class="cart-item" data-id="${escapeHtml(it.id)}">
         <div class="ci-info">
           <div class="ci-name">${escapeHtml(it.name)}</div>
@@ -1164,8 +1165,8 @@
       const price = parseFloat(card.dataset.price);
       const product = catalog.find(p=>p.id===id);
       if(!isAvailable(product, (cart[id]?.qty || 0) + qty)){showToast("Requested quantity unavailable.",true);return;}
-      if(!cart[id] && Object.keys(cart).length >= 5){
-        showToast('At most 5 different products per order. Please place another order or contact the store.', true);
+      if(!cart[id] && Object.keys(cart).length >= 30){
+        showToast('At most 30 different products per order. Please place another order or contact the store.', true);
         return;
       }
       if(cart[id]){
@@ -1191,10 +1192,19 @@
   async function saveOrder(order, user){
     if(!isActive(user) || !canCheckout() || order.userId !== user.uid) return false;
     try{
-      await nmDb.collection('orders').doc(order.id).set(order);
+      const request={id:order.id,store:order.store,items:order.items.map(it=>({productId:it.productId,qty:it.qty,expectedPricePaise:Math.round(it.price*100)})),name:order.name,phone:order.phone,address:order.address,payMethod:order.payMethod};
+      const result=await firebase.app().functions('asia-south1').httpsCallable('placeOnlineOrder')(request);
+      if(result.data.id!==order.id)throw Error('Unexpected order receipt');
       return true;
     }catch(err){
-      console.error('Order save failed', err);
+      if(['functions/invalid-argument','functions/failed-precondition','functions/permission-denied','functions/unauthenticated'].includes(err.code))pendingOrder=null;
+      console.error('Order save failed', err.code || 'unknown');
+      if(pendingOrder && isActive(user)){
+        try{
+          const saved=await nmDb.collection('orders').doc(order.id).get({source:'server'});
+          if(saved.exists && saved.data().userId===user.uid && saved.data().id===order.id) return true;
+        }catch(checkError){}
+      }
       return false;
     }
   }
@@ -1211,7 +1221,7 @@
     if(!canCheckout() || placingOrder) { showToast('Please wait for a secure connection before placing an order.', true); return; }
     const items = Object.values(cart);
     if(items.length === 0) return;
-    if(items.length > 5){ showToast('Please place at most 5 different products in one order.', true); return; }
+    if(items.length > 30){ showToast('Please place at most 30 different products in one order.', true); return; }
 
     const name = document.getElementById('custName').value.trim();
     const phone = document.getElementById('custPhone').value.trim().replace(/[ ()-]/g,'');
@@ -1228,10 +1238,11 @@
     }
     let total = 0;
     const orderItems = items.map(it => {
-      total += it.price * it.qty;
+      total += Math.round(it.price*100)*it.qty/100;
       return { productId: it.id, name: it.name, pack: it.pack, price: it.price, qty: it.qty };
     });
 
+    total=Math.round(total*100)/100;
     if(total > 10000000){ showToast("Order value is too high. Please contact the store.", true); return; }
     if(total < MIN_ORDER_VALUE){
       showToast(`Minimum order for retail is ₹${MIN_ORDER_VALUE}. Your cart is ₹${total} — please add more items.`, true);
@@ -1239,8 +1250,8 @@
     }
 
     const payMethod = document.querySelector('input[name="payMethod"]:checked').value;
-    if(payMethod === 'upi' && !settings.upiId){
-      showToast('Online payment is not available right now — please choose Cash on Delivery.', true);
+    if(payMethod === 'upi'){
+      showToast('Online payment is deferred — please choose Cash on Delivery.', true);
       return;
     }
 
@@ -1249,7 +1260,7 @@
     refreshCheckoutAccess();
     btn.textContent = 'Placing order…';
 
-    const orderId = generateOrderId();
+    const orderId = pendingOrder?.id || generateOrderId();
     const order = {
       id: orderId,
       userId: user.uid,
@@ -1264,6 +1275,12 @@
       createdAt: Date.now()
     };
 
+    const signature=JSON.stringify([order.store,order.items,order.name,order.phone,order.address,order.payMethod]);
+    if(pendingOrder && pendingOrder.signature!==signature){
+      placingOrder=false;refreshCheckoutAccess();btn.textContent='✅ Place Order';
+      showToast('Previous submission may be pending. Check your account orders or contact the shop before changing the request.',true);return;
+    }
+    pendingOrder={id:orderId,signature};
     const ok = await saveOrder(order, user);
     if(!isActive(user)) return;
     placingOrder = false;
@@ -1282,7 +1299,7 @@
     document.getElementById('ocOrderId').textContent = orderId;
     document.getElementById('checkoutForm').style.display = 'none';
     document.getElementById('orderConfirm').style.display = 'block';
-    lastOrderId = orderId;
+    lastOrderId = orderId;pendingOrder=null;
 
     clearCartAfterOrder();
   });
@@ -1304,13 +1321,7 @@
 
   // ---------- Pay via UPI (immediate pay button inside checkout) ----------
   upiPayBtn.addEventListener('click', () => {
-    const total = cartTotal();
-    if(!canCheckout() || total === 0 || !settings.upiId || !cartMatchesCatalogue(Object.values(cart))) return;
-    if(total < MIN_ORDER_VALUE){
-      showToast(`Minimum order for retail is ₹${MIN_ORDER_VALUE}.`, true);
-      return;
-    }
-    window.location.href = buildUpiUrl(total);
+    showToast('Online UPI is paused until secure payment integration.',true);
   });
 
   // ---------- Track order ----------
@@ -1435,7 +1446,7 @@
     ++trackVersion;
     for(const unsub of dataUnsubs.splice(0)) unsub();
     closeAccountModal(); closeTrackModal(); closeCart();
-    catalog = []; settings = {upiId:''}; lastOrderId = '';
+    catalog = []; settings = {upiId:''}; lastOrderId = '';pendingOrder=null;
     Object.keys(cart).forEach(key=>delete cart[key]);
     for(const id of ['custName','custPhone','custAddress','trackOrderId'])
       document.getElementById(id).value = '';

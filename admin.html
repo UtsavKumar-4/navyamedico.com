@@ -10,6 +10,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-functions-compat.js"></script>
 <script>
   const firebaseConfig = {
     apiKey: "AIzaSyCIU2hoNW-WgsiOsFQTOtUSwgHoeb2NqrM",
@@ -106,7 +107,7 @@
     .stat-cards{grid-template-columns:1fr;}
     header .links{display:none;}
   }
-</style>
+[hidden]{display:none!important}</style>
 </head>
 <body>
 
@@ -150,7 +151,7 @@
     <div class="admin-session"><span id="adminIdentity"></span><button type="button" class="save-btn" id="adminLogoutBtn">Sign out</button></div>
     <p id="adminDataStatus" role="status" aria-live="polite"></p>
 
-    <div class="stat-cards">
+    <div class="stat-cards" hidden>
       <div class="stat-card"><div class="num" id="statCount">0</div><div class="label">Medicines listed</div></div>
       <div class="stat-card"><div class="num" id="statLowStock">0</div><div class="label">Low / no stock (&lt; 5)</div></div>
       <div class="stat-card"><div class="num" id="statExpiring">0</div><div class="label">Expiring within 60 days</div></div>
@@ -163,7 +164,8 @@
     </div>
 
     <div id="medsTab">
-      <div class="panel admin-body">
+      <div class="panel admin-body"><h3>Unified inventory &amp; counter billing</h3><p>New stock, protected channel rates and POS invoices are managed in the operations panel.</p><a class="save-btn" href="operations.html">Open Inventory &amp; Billing →</a></div>
+      <div class="panel admin-body" hidden>
         <h3>Catalogue</h3><label for="catalogMode">Store</label>
         <select id="catalogMode"><option value="catalog">Retail catalogue</option><option value="wholesale_catalog">Private wholesale catalogue</option></select>
         <p style="font-size:13px;margin-top:8px">Wholesale rates are private. Keep the two stock allocations consistent; wholesale starts empty.</p>
@@ -177,7 +179,7 @@
         <button class="save-btn" type="button" id="revokeDealerBtn">Revoke access</button>
         <p id="dealerStatus" role="status" aria-live="polite"></p>
       </div>
-      <div class="panel admin-body">
+      <div class="panel admin-body" hidden>
         <h3 id="formTitle">Add medicine</h3>
         <form id="medForm">
           <input type="hidden" id="medId">
@@ -229,7 +231,7 @@
         </form>
       </div>
 
-      <div class="panel">
+      <div class="panel" hidden>
         <h3>Catalogue</h3>
         <p style="font-size:12px;color:var(--ink-soft);">Same medicine name can be listed more than once with a different batch number / expiry / stock — each row is its own batch.</p>
         <table>
@@ -247,7 +249,7 @@
       </div>
       <div class="panel">
         <h3>All orders</h3>
-        <p style="font-size:12px;color:var(--ink-soft);">Newest first. Verify product prices, stock, prescriptions and any UPI payment directly before confirming or dispatching. Totals are customer-submitted requests, not confirmed revenue.</p>
+        <p style="font-size:12px;color:var(--ink-soft);">Newest first. Verify product prices, stock, prescriptions and any UPI payment directly before confirming or dispatching. New requests use server-calculated rates and reserve stock; cancellation releases reserved stock. Requested totals are not confirmed revenue.</p>
         <table>
           <thead><tr><th>Order ID</th><th>Store</th><th>Customer</th><th>Items</th><th>Total</th><th>Payment</th><th>Status</th><th>Placed</th></tr></thead>
           <tbody id="ordersTableBody"></tbody>
@@ -539,11 +541,13 @@
     const newStatus = e.target.value;
     if(!ORDER_STATUSES.includes(newStatus) || !orders.some(o => o.id === orderId)) return;
     try{
-      await nmDb.collection('orders').doc(orderId).update({ status: newStatus });
+      const reviewed=newStatus!=='Confirmed'||window.confirm('Confirm you have checked the price, actual stock, any required prescription and payment.');
+      if(!reviewed){renderOrders();updateControls();return;}
+      await firebase.app().functions('asia-south1').httpsCallable('changeOrderStatus')({id:orderId,status:newStatus,reviewed});
       if(canManage('orders')) showToast(`Order ${orderId} marked ${newStatus}.`);
     }catch(err){
       console.error('Status update failed', err);
-      if(canManage('orders')) showToast('Could not update status — please try again.', true);
+      if(canManage('orders')) {renderOrders();updateControls();showToast('Could not update status — please check the order and try again.', true);}
     }
   });
 
@@ -556,7 +560,7 @@
     el('revokeDealerBtn').disabled = !authorizedUser || dealerSaving;
     el('saveUpiBtn').disabled = !canManage('settings');
     document.querySelectorAll('.order-status-select').forEach(node=>{node.disabled=!canManage('orders');});
-    el('adminDataStatus').textContent = ready.size === 4
+    el('adminDataStatus').textContent = ready.size === 2
       ? '' : 'Waiting for authorized database data. If this persists, check Firestore rules.';
   }
   function stopAdmin() {
@@ -582,7 +586,7 @@
     updateControls();
   }
   function startAdmin(user) {
-    if(authorizedUser === user && subscriptions.length === 4) return;
+    if(authorizedUser === user && subscriptions.length === 2) return;
     stopAdmin();
     authorizedUser = user;
     const generation = listenerVersion;
@@ -614,12 +618,6 @@
         setMessage('Database access failed. Check Firestore rules and retry access.');
       }));
     }
-    for(const key of ['catalog','wholesale_catalog']) listen(key, nmDb.collection('navya_medico').doc(key), doc => {
-      const data = doc.exists ? doc.data().value : [];
-      if(!Array.isArray(data)) throw Error('Invalid catalogue');
-      catalogues[key] = data.filter(p => p && typeof p === 'object' && typeof p.id === 'string');
-      if(catalogMode===key){catalog=catalogues[key];renderTable();renderStats();}
-    });
     listen('settings', nmDb.collection('navya_medico').doc('settings'), doc => {
       const value = doc.exists ? doc.data().value : {upiId:''};
       if(!value || typeof value !== 'object' || Array.isArray(value)) throw Error('Invalid settings');

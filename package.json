@@ -3,7 +3,7 @@
   "private": true,
   "version": "1.0.0",
   "scripts": {
-    "test": "node --test tests/admin-auth.test.cjs tests/shop-auth.test.cjs tests/public-pages.test.cjs",
+    "test": "node --test tests/admin-auth.test.cjs tests/shop-auth.test.cjs tests/public-pages.test.cjs tests/stock-billing.test.cjs tests/operations-ui.test.cjs",
     "test:rules": "firebase emulators:exec --project demo-navya-migration --only firestore \"node --test tests/firestore-rules.test.cjs\""
   },
   "devDependencies": {

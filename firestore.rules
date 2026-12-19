@@ -30,13 +30,13 @@ service cloud.firestore {
         && request.resource.data.email.size() > 0 && request.resource.data.email.size() <= 254;
       allow delete: if isAdmin();
     }
-    match /navya_medico/wholesale_catalog {
-      allow get: if isAdmin() || wholesaleApproved();
-      allow create, update: if isAdmin() && sharedShape(request.resource.data)
-        && request.resource.data.value is list
-        && request.resource.data.value.size() <= 5000;
-      allow delete, list: if false;
-    }
+    // Legacy catalogues are frozen: all new stock comes from server transactions.
+    match /navya_medico/wholesale_catalog { allow get: if isAdmin(); allow write,list: if false; }
+    match /inventory_batches/{id} { allow read: if isAdmin(); allow write: if false; }
+    match /retail_products/{id} { allow read: if signedIn(); allow write: if false; }
+    match /wholesale_products/{id} { allow read: if isAdmin() || wholesaleApproved(); allow write: if false; }
+    match /pos_invoices/{id} { allow read: if isAdmin(); allow write: if false; }
+    match /stock_receipts/{id} { allow read: if isAdmin(); allow write: if false; }
     function owned(data) {
       return signedIn() && data.get('userId', '') == request.auth.uid;
     }
@@ -48,13 +48,7 @@ service cloud.firestore {
         && data.keys().hasOnly(['value','updatedAt'])
         && data.updatedAt is int;
     }
-    match /navya_medico/catalog {
-      allow get: if signedIn();
-      allow create, update: if isAdmin() && sharedShape(request.resource.data)
-        && request.resource.data.value is list
-        && request.resource.data.value.size() <= 5000;
-      allow delete, list: if false;
-    }
+    match /navya_medico/catalog { allow get: if isAdmin(); allow write,list: if false; }
     match /navya_medico/settings {
       allow get: if signedIn();
       allow create, update: if isAdmin() && sharedShape(request.resource.data)
@@ -64,68 +58,10 @@ service cloud.firestore {
       allow delete, list: if false;
     }
 
-    function validItem(item) {
-      let id = item.productId;
-      let name = item.name;
-      let pack = item.pack;
-      let price = item.price;
-      let qty = item.qty;
-      return item is map
-        && item.keys().hasOnly(['productId','name','pack','price','qty'])
-        && id is string && id.size() > 0 && id.size() <= 120
-        && name is string && name.size() > 0 && name.size() <= 240
-        && pack is string && pack.size() <= 240
-        && price is int && price >= 0 && price <= 10000000
-        && qty is int && qty >= 1 && qty <= 50;
-    }
-    function itemOk(items, i) {
-      return items.size() <= i || validItem(items[i]);
-    }
-    function lineTotal(items, i) {
-      return items.size() <= i ? 0 : items[i].price * items[i].qty;
-    }
-    function validItems(items, total) {
-      return items is list && items.size() > 0 && items.size() <= 5
-        && itemOk(items, 0)
-        && itemOk(items, 1)
-        && itemOk(items, 2)
-        && itemOk(items, 3)
-        && itemOk(items, 4)
-        && total == lineTotal(items, 0)
-          + lineTotal(items, 1)
-          + lineTotal(items, 2)
-          + lineTotal(items, 3)
-          + lineTotal(items, 4);
-    }
-
-    // Prices, stock and actual payment are NOT authoritative in client-submitted requests.
-    // Human verification or a trusted backend is required before fulfillment.
-    function validOrder(id, d) {
-      // Every allowed field is also required by the value checks below.
-      return d.keys().hasOnly(['id','userId','store','items','total','name','phone',
-          'address','payMethod','paymentStatus','status','createdAt'])
-        && d.id == id && id.matches('NM[A-Za-z0-9]{20}')
-        && owned(d)
-        && d.store in ['retail', 'wholesale']
-        && validItems(d.items, d.total)
-        && d.total is int && d.total >= (d.store == 'retail' ? 500 : 2000)
-        && d.total <= 10000000
-        && nonemptyString(d.name, 120) && nonemptyString(d.phone, 30) && d.phone.matches('[+]?[0-9]{7,15}')
-        && nonemptyString(d.address, 1000)
-        && d.status == 'Placed'
-        && ((d.payMethod == 'cod' && d.paymentStatus == 'Cash on Delivery')
-          || (d.payMethod == 'upi' && d.paymentStatus == 'Pending online payment'))
-        && d.createdAt is int
-        && d.createdAt >= request.time.toMillis() - 300000
-        && d.createdAt <= request.time.toMillis() + 300000;
-    }
     match /orders/{orderId} {
       allow get, list: if isAdmin() || owned(resource.data);
-      allow create: if signedIn() && (request.resource.data.store == "retail" || wholesaleApproved()) && validOrder(orderId, request.resource.data);
-      allow update: if isAdmin()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
-        && request.resource.data.status in ['Placed','Confirmed','Packed','Out for Delivery','Delivered','Cancelled'];
-      allow delete: if false;
+      // Server verifies rates, role, inventory and transitions; clients cannot bypass it.
+      allow create, update, delete: if false;
     }
     match /{document=**} {
       allow read, write: if false;
