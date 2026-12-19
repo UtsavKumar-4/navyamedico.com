@@ -1,0 +1,29 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NAVYA MEDICO — local payment sandbox</title>
+<style>body{font:16px system-ui;background:#f4f2eb;color:#16362c;max-width:580px;margin:2rem auto;padding:1rem}section{background:#fff;padding:1.2rem;border:1px solid #ccd4ca;border-radius:14px}label{display:block;margin:1rem 0 .25rem}input,button{box-sizing:border-box;width:100%;padding:.8rem;font:inherit;border-radius:8px;border:1px solid #aeb7ad}button{margin:.5rem 0;background:#16362c;color:white;cursor:pointer}button:disabled{opacity:.5;cursor:default}output{display:block;white-space:pre-wrap;margin-top:1em}</style>
+<h1>NAVYA MEDICO payment sandbox</h1><p><strong>LOCAL EMULATOR / TEST ONLY — no real money or fulfillment</strong></p>
+<section><form id="login"><label for="email">Synthetic account email</label><input id="email" type="email" required autocomplete="off"><label for="password">Temporary emulator password</label><input id="password" type="password" required autocomplete="off"><button>Sign in to local emulator</button></form>
+<button id="logout" disabled>Sign out</button><label for="order">Synthetic order ID</label><input id="order" autocomplete="off"><label><input id="review" type="checkbox" style="width:auto"> I reviewed this fictional order (admin only)</label><button id="approve" disabled>Approve test order (admin)</button><button id="pay" disabled>Open Razorpay test checkout (customer)</button><button id="refresh" disabled>Read test payment status</button><output id="message" role="status"></output></section>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-functions-compat.js"></script><script src="https://checkout.razorpay.com/v1/checkout.js"></script><script src="checkout.js"></script>
+<script>
+'use strict';
+(function(){
+const $=id=>document.getElementById(id), message=s=>{$('message').textContent=s;};
+if(!['localhost','127.0.0.1'].includes(location.hostname)){
+ $('login').querySelector('button').disabled=true;message('Local-only page disabled.');return;
+}
+const app=firebase.initializeApp({projectId:'demo-navya-payments',apiKey:'demo-local-key',authDomain:'demo-navya-payments.firebaseapp.com'});
+const auth=app.auth();auth.useEmulator('http://127.0.0.1:9099');auth.setPersistence(firebase.auth.Auth.Persistence.NONE);
+const db=app.firestore();db.useEmulator('127.0.0.1',8089);
+const functions=app.functions('asia-south1');functions.useEmulator('127.0.0.1',5001);
+const adapter=createNavyaTestPaymentAdapter(app,functions);let busy=false,admin=false;
+function controls(){const user=auth.currentUser;$('approve').disabled=!user||!admin||busy;$('pay').disabled=!user||admin||busy;$('refresh').disabled=!user||busy;$('logout').disabled=!user||busy;}
+auth.onAuthStateChanged(async user=>{admin=false;controls();if(user){try{const t=await user.getIdTokenResult();if(auth.currentUser===user)admin=t.claims.admin===true&&t.claims.email_verified===true&&user.email==='navyamedico2020@gmail.com';}catch{}controls();}});
+$('login').onsubmit=async e=>{e.preventDefault();try{await auth.signInWithEmailAndPassword($('email').value,$('password').value);message('Signed in to emulator.');}catch{message('Emulator login failed.');}finally{$('password').value='';}};
+$('logout').onclick=async()=>{await auth.signOut();message('Signed out.');};
+const id=()=>$('order').value.trim();
+async function run(fn){if(busy)return;busy=true;controls();try{await fn();}catch{message('Action failed. Check local emulator or reconciliation state.');}finally{busy=false;controls();}}
+$('approve').onclick=()=>run(async()=>{if(!$('review').checked){message('Review required.');return;}await adapter.approve(id());message('Test checkout ready. Sign in as synthetic customer.');});
+$('pay').onclick=()=>run(async()=>message(await adapter.checkout(id())));
+$('refresh').onclick=()=>run(async()=>{const d=await db.collection('orders').doc(id()).get({source:'server'});message(d.exists?'Server status: '+d.data().paymentStatus:'Order not found');});
+})();
+</script></html>
