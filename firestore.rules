@@ -1,0 +1,103 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+    function isAdmin() {
+      return signedIn()
+        && request.auth.token.get('admin', false) == true
+        && request.auth.token.get('email_verified', false) == true
+        && request.auth.token.get('email', '') == 'navyamedico2020@gmail.com';
+    }
+    function owned(data) {
+      return signedIn() && data.get('userId', '') == request.auth.uid;
+    }
+    function nonemptyString(value, max) {
+      return value is string && value.size() > 0 && value.size() <= max;
+    }
+    function sharedShape(data) {
+      return data.keys().hasAll(['value','updatedAt'])
+        && data.keys().hasOnly(['value','updatedAt'])
+        && data.updatedAt is int;
+    }
+    match /navya_medico/catalog {
+      allow get: if signedIn();
+      allow create, update: if isAdmin() && sharedShape(request.resource.data)
+        && request.resource.data.value is list
+        && request.resource.data.value.size() <= 5000;
+      allow delete, list: if false;
+    }
+    match /navya_medico/settings {
+      allow get: if signedIn();
+      allow create, update: if isAdmin() && sharedShape(request.resource.data)
+        && request.resource.data.value is map
+        && request.resource.data.value.get('upiId', '') is string
+        && request.resource.data.value.get('upiId', '').size() <= 200;
+      allow delete, list: if false;
+    }
+
+    function validItem(item) {
+      return item is map
+        && item.keys().hasOnly(['productId','name','pack','price','qty'])
+        && item.productId is string && item.productId.size() > 0 && item.productId.size() <= 120
+        && item.name is string && item.name.size() > 0 && item.name.size() <= 240
+        && item.pack is string && item.pack.size() <= 240
+        && item.price is int && item.price >= 0 && item.price <= 10000000
+        && item.qty is int && item.qty >= 1 && item.qty <= 50;
+    }
+    function itemOk(items, i) {
+      return items.size() <= i || validItem(items[i]);
+    }
+    function lineTotal(items, i) {
+      return items.size() <= i ? 0 : items[i].price * items[i].qty;
+    }
+    function validItems(items, total) {
+      return items is list && items.size() > 0 && items.size() <= 5
+        && itemOk(items, 0)
+        && itemOk(items, 1)
+        && itemOk(items, 2)
+        && itemOk(items, 3)
+        && itemOk(items, 4)
+        && total == lineTotal(items, 0)
+          + lineTotal(items, 1)
+          + lineTotal(items, 2)
+          + lineTotal(items, 3)
+          + lineTotal(items, 4);
+    }
+
+    // Prices, stock and actual payment are NOT authoritative in client-submitted requests.
+    // Human verification or a trusted backend is required before fulfillment.
+    function validOrder(id, d) {
+      return d.keys().hasAll(['id','userId','store','items','total','name','phone',
+          'address','payMethod','paymentStatus','status','createdAt'])
+        && d.keys().hasOnly(['id','userId','store','items','total','name','phone',
+          'address','payMethod','paymentStatus','status','createdAt'])
+        && d.id == id && id.matches('NM[A-Za-z0-9]{20}')
+        && owned(d)
+        && d.store in ['retail', 'wholesale']
+        && validItems(d.items, d.total)
+        && d.total is int && d.total >= (d.store == 'retail' ? 500 : 2000)
+        && d.total <= 10000000
+        && nonemptyString(d.name, 120) && nonemptyString(d.phone, 30)
+        && nonemptyString(d.address, 1000)
+        && d.status == 'Placed'
+        && ((d.payMethod == 'cod' && d.paymentStatus == 'Cash on Delivery')
+          || (d.payMethod == 'upi' && d.paymentStatus == 'Pending online payment'))
+        && d.createdAt is int
+        && d.createdAt >= request.time.toMillis() - 300000
+        && d.createdAt <= request.time.toMillis() + 300000;
+    }
+    match /orders/{orderId} {
+      allow get, list: if isAdmin() || owned(resource.data);
+      allow create: if signedIn() && validOrder(orderId, request.resource.data);
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+        && request.resource.data.status in ['Placed','Confirmed','Packed','Out for Delivery','Delivered','Cancelled'];
+      allow delete: if false;
+    }
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

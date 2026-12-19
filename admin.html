@@ -228,12 +228,12 @@
     <div id="ordersTab" style="display:none;">
       <div class="stat-cards" id="salesStatCards">
         <div class="stat-card"><div class="num" id="statTodayOrders">0</div><div class="label">Orders today</div></div>
-        <div class="stat-card"><div class="num" id="statTodaySales">₹0</div><div class="label">Sales today</div></div>
+        <div class="stat-card"><div class="num" id="statTodaySales">₹0</div><div class="label">Order value today</div></div>
         <div class="stat-card"><div class="num" id="statPendingOrders">0</div><div class="label">Pending / not delivered</div></div>
       </div>
       <div class="panel">
         <h3>All orders</h3>
-        <p style="font-size:12px;color:var(--ink-soft);">Newest first. Update status as you confirm, pack and deliver each order.</p>
+        <p style="font-size:12px;color:var(--ink-soft);">Newest first. Verify product prices, stock, prescriptions and any UPI payment directly before confirming or dispatching. Totals are customer-submitted requests, not confirmed revenue.</p>
         <table>
           <thead><tr><th>Order ID</th><th>Store</th><th>Customer</th><th>Items</th><th>Total</th><th>Payment</th><th>Status</th><th>Placed</th></tr></thead>
           <tbody id="ordersTableBody"></tbody>
@@ -472,7 +472,7 @@
         <td>${escapeHtml(o.name || '')}<br><span style="color:var(--ink-soft);">${escapeHtml(o.phone || '')}</span></td>
         <td style="max-width:220px;">${itemsSummary}</td>
         <td>₹${escapeHtml(o.total)}</td>
-        <td>${o.payMethod === 'upi' ? 'Online' : 'COD'}</td>
+        <td>${o.payMethod === 'upi' ? 'UPI (unverified)' : 'COD'}</td>
         <td><select class="order-status-select">${statusOptions}</select></td>
         <td style="color:var(--ink-soft);font-size:11.5px;">${placedDate}</td>
       </tr>`;
