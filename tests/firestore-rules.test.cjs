@@ -70,7 +70,7 @@ test('order creation validates owner, minimum amount, initial status, payment an
   const id='NM32345678901234567890';
   await assertFails(setDoc(order(anon,id),retail('alice',id)));
   await assertFails(setDoc(order(alice,id),retail('bob',id)));
-  for(const extra of [{status:'Delivered'},{paymentStatus:'Paid'},{total:1},{store:'wholesale'},{items:[]},{items:[{productId:'p1',name:'Sample',pack:'10',price:500,qty:1,extra:true}]},{items:[{productId:'p1',name:'Sample',pack:'10',price:400,qty:1}]},{items:[{productId:'p1',name:'Sample',pack:'10',price:500,qty:0}]},{admin:true},{createdAt:0}]){
+  for(const extra of [{status:'Delivered'},{paymentStatus:'Paid'},{total:1},{store:'wholesale'},{items:[]},{items:[{productId:'p1',name:'Sample',pack:'10',price:500,qty:1,extra:true}]},{items:[{productId:'p1',name:'Sample',pack:'10',price:400,qty:1}]},{items:[{productId:'p1',name:'Sample',pack:'10',price:500,qty:0}]},{admin:true},{createdAt:0},{phone:'not-a-phone'},{phone:'123'}]){
     await assertFails(setDoc(order(alice,id),retail('alice',id,extra)));
   }
   await assertSucceeds(setDoc(order(alice,id),retail('alice',id)));

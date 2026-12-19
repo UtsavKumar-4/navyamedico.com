@@ -93,3 +93,17 @@ for(const file of ['retail.html','wholesale.html']){
     await f.click('placeOrderBtn');assert.equal(f.writes.length,0);
   });
 }
+
+for(const file of ['retail.html','wholesale.html']){
+ test(file+' rejects invalid phone, missing address, expired or unknown stock and renamed items',async()=>{
+  const f=fixture(file);f.emit(user);f.ready();
+  f.el('custPhone').value='abcdefghi';f.el('custAddress').value='Pickup';await f.click('placeOrderBtn');assert.equal(f.writes.length,0);
+  f.el('custPhone').value='9999999999';f.el('custAddress').value='';await f.click('placeOrderBtn');assert.equal(f.writes.length,0);
+  f.el('custAddress').value='Pickup';const cat=f.active().find(x=>x.key.endsWith('/catalog'));
+  const product={id:'p1',name:'Sample',category:'otc',pack:'10',mrp:2500,stock:10};
+  for(const patch of [{expiry:'2000-01'},{stock:null},{stock:0},{name:'Changed'},{pack:'20'}]){
+   cat.next(f.snapshot([{...product,...patch}]));await f.click('placeOrderBtn');assert.equal(f.writes.length,0);
+  }
+  cat.next(f.snapshot([product]));await f.click('placeOrderBtn');assert.equal(f.writes.length,1);
+ });
+}

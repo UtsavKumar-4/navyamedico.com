@@ -32,12 +32,12 @@ function fixture() {
   const auth = {currentUser:null,onIdTokenChanged(fn){observer=fn;},
     signInWithEmailAndPassword:async()=>{},signOut:async()=>{await emit(null);}};
   const context=vm.createContext({document,firebase:{initializeApp(){},auth:()=>auth,
-    firestore:()=>({collection:ref})},console:{error(){}},setTimeout:()=>0,clearTimeout(){}});
+    firestore:()=>({collection:ref,runTransaction:async fn=>fn({get:async()=>({exists:true,data:()=>({updatedAt:1})}),set:(r,value)=>r.set(value)})})},console:{error(){}},setTimeout:()=>0,clearTimeout(){}});
   for(const [,script] of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) vm.runInContext(script,context);
   async function emit(u){auth.currentUser=u;await observer(u);}
   const el=id=>elements.get(id), click=id=>el(id).handlers.click(), submit=id=>el(id).handlers.submit({preventDefault(){}});
   const active=()=>listeners.filter(x=>!x.closed);
-  const snapshot=(value,fromCache=false)=>({exists:true,metadata:{fromCache},data:()=>({value})});
+  const snapshot=(value,fromCache=false)=>({exists:true,metadata:{fromCache},data:()=>({value,updatedAt:1})});
   const orderSnapshot=(docs,fromCache=false)=>({docs,metadata:{fromCache}});
   return {auth,emit,el,click,submit,listeners,writes,active,snapshot,orderSnapshot};
 }
@@ -96,4 +96,20 @@ test('pending token result after logout cannot reopen dashboard',async()=>{
   const f=fixture();let resolve;const u=user({getIdTokenResult:()=>new Promise(r=>{resolve=r})});
   const pending=f.emit(u);await f.click('switchAccountBtn');resolve({claims});await pending;
   assert.equal(f.active().length,0);assert.equal(f.el('adminMain').style.display,'none');
+});
+
+test('admin cached snapshot revokes write readiness and invalid stock is rejected',async()=>{
+ const f=fixture();await f.emit(user());
+ const [catalog,settings]=f.active();
+ settings.next(f.snapshot({upiId:'store@upi'}));
+ settings.next(f.snapshot({upiId:'store@upi'},true));
+ await f.click('saveUpiBtn');assert.equal(f.writes.length,0);
+ catalog.next(f.snapshot([]));f.el('medName').value='Sample';f.el('medMrp').value='500';f.el('medStock').value='1.5';
+ await f.submit('medForm');assert.equal(f.writes.length,0);
+});
+test('admin rejects concurrent shared document changes',async()=>{
+ const f=fixture();await f.emit(user());const [catalog]=f.active();
+ catalog.next({exists:true,metadata:{fromCache:false},data:()=>({value:[],updatedAt:2})});
+ f.el('medName').value='Sample';f.el('medMrp').value='500';await f.submit('medForm');
+ assert.equal(f.writes.length,0);
 });

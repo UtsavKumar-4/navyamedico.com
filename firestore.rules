@@ -38,13 +38,18 @@ service cloud.firestore {
     }
 
     function validItem(item) {
+      let id = item.productId;
+      let name = item.name;
+      let pack = item.pack;
+      let price = item.price;
+      let qty = item.qty;
       return item is map
         && item.keys().hasOnly(['productId','name','pack','price','qty'])
-        && item.productId is string && item.productId.size() > 0 && item.productId.size() <= 120
-        && item.name is string && item.name.size() > 0 && item.name.size() <= 240
-        && item.pack is string && item.pack.size() <= 240
-        && item.price is int && item.price >= 0 && item.price <= 10000000
-        && item.qty is int && item.qty >= 1 && item.qty <= 50;
+        && id is string && id.size() > 0 && id.size() <= 120
+        && name is string && name.size() > 0 && name.size() <= 240
+        && pack is string && pack.size() <= 240
+        && price is int && price >= 0 && price <= 10000000
+        && qty is int && qty >= 1 && qty <= 50;
     }
     function itemOk(items, i) {
       return items.size() <= i || validItem(items[i]);
@@ -79,7 +84,7 @@ service cloud.firestore {
         && validItems(d.items, d.total)
         && d.total is int && d.total >= (d.store == 'retail' ? 500 : 2000)
         && d.total <= 10000000
-        && nonemptyString(d.name, 120) && nonemptyString(d.phone, 30)
+        && nonemptyString(d.name, 120) && nonemptyString(d.phone, 30) && d.phone.matches('[+]?[0-9]{7,15}')
         && nonemptyString(d.address, 1000)
         && d.status == 'Placed'
         && ((d.payMethod == 'cod' && d.paymentStatus == 'Cash on Delivery')

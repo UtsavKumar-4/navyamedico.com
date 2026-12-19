@@ -228,7 +228,7 @@
     <div id="ordersTab" style="display:none;">
       <div class="stat-cards" id="salesStatCards">
         <div class="stat-card"><div class="num" id="statTodayOrders">0</div><div class="label">Orders today</div></div>
-        <div class="stat-card"><div class="num" id="statTodaySales">₹0</div><div class="label">Order value today</div></div>
+        <div class="stat-card"><div class="num" id="statTodaySales">₹0</div><div class="label">Requested value today (not revenue)</div></div>
         <div class="stat-card"><div class="num" id="statPendingOrders">0</div><div class="label">Pending / not delivered</div></div>
       </div>
       <div class="panel">
@@ -279,18 +279,29 @@
   let listenerVersion = 0;
   let subscriptions = [];
   const ready = new Set();
+  const versions = new Map();
+  const saving = new Set();
   function canManage(key) {
     return !!authorizedUser && auth.currentUser === authorizedUser && ready.has(key);
   }
   async function saveShared(key, value){
-    if(!canManage(key)) return false;
+    if(!canManage(key) || saving.has(key) || !versions.has(key)) return false;
+    const user = authorizedUser, generation = listenerVersion, expected = versions.get(key);
+    const ref = nmDb.collection('navya_medico').doc(key);
+    saving.add(key);
     try{
-      await nmDb.collection('navya_medico').doc(key).set({ value, updatedAt: Date.now() });
+      await nmDb.runTransaction(async tx=>{
+        const current = await tx.get(ref);
+        if(authorizedUser !== user || auth.currentUser !== user || generation !== listenerVersion) throw Error('Session changed');
+        const actual = current.exists ? current.data().updatedAt ?? null : null;
+        if(actual !== expected) throw Error('Document changed; reload before saving');
+        tx.set(ref, {value, updatedAt: Math.max(Date.now(), (expected || 0)+1)});
+      });
       return true;
     }catch(err){
       console.error('Firestore save failed for', key, err);
       return false;
-    }
+    }finally{if(generation===listenerVersion)saving.delete(key);}
   }
 
   function finalPrice(p){
@@ -398,15 +409,16 @@
       type: document.getElementById('medType').value,
       category: document.getElementById('medCategory').value,
       pack: document.getElementById('medPack').value.trim(),
-      mrp: parseFloat(document.getElementById('medMrp').value) || 0,
-      discount: parseFloat(document.getElementById('medDiscount').value) || 0,
-      stock: parseInt(document.getElementById('medStock').value, 10) || 0,
+      mrp: Number(document.getElementById('medMrp').value),
+      discount: Number(document.getElementById('medDiscount').value),
+      stock: Number(document.getElementById('medStock').value),
       batch: document.getElementById('medBatch').value.trim(),
       expiry: document.getElementById('medExpiry').value,
       rx: document.getElementById('medRx').checked
     };
-    if(!entry.name || entry.mrp <= 0){
-      showToast('Please enter at least a medicine name and MRP.', true);
+    if(entry.category === 'prescription') entry.rx = true;
+    if(!entry.name || entry.name.length > 240 || entry.pack.length > 240 || !Number.isFinite(entry.mrp) || entry.mrp <= 0 || entry.mrp > 10000000 || !Number.isFinite(entry.discount) || entry.discount < 0 || entry.discount > 100 || !Number.isInteger(entry.stock) || entry.stock < 0 || entry.stock > 10000000){
+      showToast('Enter valid medicine details, price, discount and whole-number stock.', true);
       return;
     }
     const idx = catalog.findIndex(p => p.id === id);
@@ -449,7 +461,7 @@
   function renderSalesStats(){
     const today = new Date();
     const todays = orders.filter(o => isSameDay(o.createdAt, today));
-    const todaysSales = todays.reduce((sum, o) => sum + (Number(o.total) || 0), 0);
+    const todaysSales = todays.filter(o=>o.status !== "Cancelled").reduce((sum, o) => sum + (Number(o.total) || 0), 0);
     const pending = orders.filter(o => o.status && o.status !== 'Delivered' && o.status !== 'Cancelled').length;
     document.getElementById('statTodayOrders').textContent = todays.length;
     document.getElementById('statTodaySales').textContent = '₹' + todaysSales;
@@ -501,6 +513,7 @@
   function updateControls() {
     el('medSaveBtn').disabled = !canManage('catalog');
     el('saveUpiBtn').disabled = !canManage('settings');
+    document.querySelectorAll('.order-status-select').forEach(node=>{node.disabled=!canManage('orders');});
     el('adminDataStatus').textContent = ready.size === 3
       ? '' : 'Waiting for authorized database data. If this persists, check Firestore rules.';
   }
@@ -509,6 +522,7 @@
     authorizedUser = null;
     for(const unsubscribe of subscriptions.splice(0)) unsubscribe();
     ready.clear();
+    versions.clear(); saving.clear();
     catalog = [];
     settings = {upiId:''};
     orders = [];
@@ -533,9 +547,11 @@
       authorizedUser === user && auth.currentUser === user;
     function listen(key, ref, render) {
       subscriptions.push(ref.onSnapshot({includeMetadataChanges:true}, snapshot => {
-        if(!active() || snapshot.metadata.fromCache) return;
+        if(!active()) return;
+        if(snapshot.metadata.fromCache || snapshot.metadata.hasPendingWrites){ready.delete(key);updateControls();return;}
         try {
           render(snapshot);
+          if(key!=='orders') versions.set(key,snapshot.exists ? snapshot.data().updatedAt ?? null : null);
           ready.add(key);
           updateControls();
         } catch(err) {

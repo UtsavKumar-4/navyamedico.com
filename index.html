@@ -115,13 +115,14 @@ auth.onAuthStateChanged(user=>{
   const area=document.getElementById('authArea');
   if(user){
     const name=user.displayName || user.email || 'User';
-    area.innerHTML=`<div class="user-menu"><span>👤 ${name}</span><a href="dashboard.html" class="dashBtn">Dashboard</a><button id="logoutBtn">Logout</button></div>`;
-    document.getElementById('logoutBtn').onclick=async()=>{await auth.signOut(); location.reload();};
+    area.innerHTML=`<div class="user-menu"><span id="homeAccountName"></span><a href="dashboard.html" class="dashBtn">Dashboard</a><button id="logoutBtn">Logout</button></div>`;
+    document.getElementById('homeAccountName').textContent = '👤 ' + name;
+    document.getElementById('logoutBtn').onclick=async(e)=>{e.target.disabled=true;try{await auth.signOut();location.reload();}catch(err){e.target.disabled=false;alert('Could not sign out. Please try again.');}};
   } else {
     area.innerHTML='<a href="login.html" class="login-link">Login / Sign up</a>';
   }
 });
 </script>
-<style>.dashBtn{background:#E1E7DD;color:#16342A;padding:8px 13px;border-radius:100px;text-decoration:none}.user-menu{position:absolute;right:24px;top:24px;display:flex;align-items:center;gap:10px;background:#fff;border:1px solid #d8ddd9;border-radius:100px;padding:7px 8px 7px 14px;font-size:13px;font-weight:600}.user-menu button{border:0;background:#16342A;color:#fff;padding:8px 13px;border-radius:100px;cursor:pointer}@media(max-width:700px){.user-menu{position:static;display:flex;margin-bottom:16px;width:max-content;max-width:100%}}</style>
+<style>.dashBtn{background:#E1E7DD;color:#16342A;padding:8px 13px;border-radius:100px;text-decoration:none}.user-menu{position:absolute;right:24px;top:24px;display:flex;align-items:center;gap:10px;background:#fff;border:1px solid #d8ddd9;border-radius:100px;padding:7px 8px 7px 14px;font-size:13px;font-weight:600}.user-menu span{max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.user-menu button{border:0;background:#16342A;color:#fff;padding:8px 13px;border-radius:100px;cursor:pointer}@media(max-width:700px){.user-menu{position:static;display:flex;margin-bottom:16px;width:max-content;max-width:100%}}</style>
 </body>
 </html>
