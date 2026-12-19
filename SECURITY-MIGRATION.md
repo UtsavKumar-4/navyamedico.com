@@ -33,4 +33,4 @@ The emulator test intentionally uses project `demo-navya-migration` and creates 
 6. Only with explicit owner approval, coordinate the revised rules and matching site release together. Confirm the deployment target is `navya-medico` and that no existing preview or workflow auto-publishes. Keep a rollback plan that never broadens access (deny-all if needed); reverting to the old public order reads is unsafe.
 
 ## Local browser staging follow-up
-See STAGING-REPORT.md for the isolated browser results (18 checks passed), fixes to duplicate login redirects and mobile header controls, and the still-unverified Google OAuth popup. No deployment performed.
+See STAGING-REPORT.md for the isolated browser results (18 checks passed), fixes to duplicate login redirects and mobile header controls, and the subsequent successful simulated Google OAuth popup (5/5 checks). Live OAuth configuration remains unverified. No deployment performed.

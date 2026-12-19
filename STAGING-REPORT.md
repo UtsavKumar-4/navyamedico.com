@@ -2,7 +2,7 @@
 
 Tested the security branch with a real headless Chromium browser, Firebase Web SDK 10.7.1, local Auth and Firestore emulators using the demo project `demo-navya-stage`, and synthetic users/orders. The staging copies use only localhost emulator endpoints and local SDK libraries; outbound browser requests were blocked, production Firebase was never used. No deployment or live data changes.
 
-## Result: 18 browser checks passed, Google popup not completed
+## Initial result: 18 browser checks passed
 - Unverified admin rejected; simulated email verification completed, verified account without claim rejected.
 - Admin with verified email and boolean claim created catalog product and saved UPI settings.
 - Direct unauthenticated retail and wholesale visits redirect to login.
@@ -20,6 +20,18 @@ Tested the security branch with a real headless Chromium browser, Firebase Web S
 2. Retail/wholesale hid Account and Track Order below 700px. Added a wrapping mobile actions row and made these buttons visible. Both pages retested at 390px.
 
 ## Remaining pre-release gates
-- Google sign-in popup did not open in this isolated browser because the required external Google API script was blocked; UI returned auth/internal-error. The real Google OAuth flow is **not verified**. Test it in an approved staging browser with configured authorized domain and Google's scripts accessible. Do not interpret the incomplete test as a production provider failure or as a pass.
+- Real Google OAuth and production authorized-domain configuration remain unverified. The local simulated provider popup was subsequently tested successfully; see follow-up below. Test an actual Google account using an approved staging browser/domain before production release.
 - No actual payment was made. Manual reconciliation of payments, prices, inventory and prescriptions remains required; see SECURITY-MIGRATION.md.
 - Live Firebase integration, production domain and device testing remain pending. Do not merge or publish rules until owner approval and remaining gates are resolved. Existing restrictive rules should not be relaxed to test production.
+
+## Google sign-in follow-up — 19 December 2026
+
+**5/5 additional local browser checks passed.** A Chromium browser loaded the official public Google API scripts necessary for the Firebase SDK's popup implementation. Only these static scripts were retrieved externally; Auth and Firestore traffic remained on localhost demo project `demo-navya-stage`, and all other external requests were blocked. The Auth Emulator's simulated Google provider popup was used; no real Google account or production token was entered.
+
+1. Actual Sign in with Google button opened the emulator popup, accepted a synthetic Google account, redirected to the welcome dashboard, and returned a Firebase session whose token sign-in provider was `google.com`.
+2. Google-authenticated customer accessed Retail and saw only the account's own order history.
+3. Google-authenticated customer accessed Wholesale.
+4. Google-authenticated non-admin customer could not enter the Admin dashboard.
+5. Sign-out cleared the Firebase session and direct Retail access redirected to login.
+
+Total recorded checks: 17 earlier automated checks and 23 local browser checks (18 initial + 5 Google follow-up). No production account, database, merge, or deployment was used. The live OAuth consent/account selection and authorized domains remain a release check; actual Google credentials must only be entered by the account holder in a legitimate Google prompt.
