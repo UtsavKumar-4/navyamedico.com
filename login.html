@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<meta http-equiv="Content-Security-Policy" content="base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="referrer" content="no-referrer">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Login — Navya Medico</title>
@@ -19,26 +21,39 @@
 <a class="brand" href="index.html"><span class="rx">℞</span><span><b>Navya Medico</b><small>Wholesale & Retail Chemist</small></span></a>
 <h1 id="title">Welcome back</h1><p id="subtitle">Login to your Navya Medico account</p>
 <div class="tabs"><button id="loginTab" class="active" type="button">Login</button><button id="signupTab" type="button">Create account</button></div>
-<form id="authForm">
-<label for="email">Email address</label><input id="email" type="email" autocomplete="email" required placeholder="you@example.com">
-<label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required minlength="6" placeholder="Minimum 6 characters">
-<button class="primary" id="submitBtn" type="submit">Login</button>
+<form method="post" id="authForm">
+<label for="email">Email address</label><input id="email" type="email" autocomplete="username" required placeholder="you@example.com">
+<label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required minlength="6" placeholder="Navya Medico password">
+<p style="font-size:12px;color:#52675a;margin-top:10px">Use a unique password. Never enter your Gmail password here.</p>
+<button class="primary" id="submitBtn" type="submit" disabled>Login</button>
 </form>
 <button class="forgot" id="forgotBtn" type="button">Forgot password?</button>
 <div class="divider">OR</div>
 <button class="google" id="googleBtn" type="button"><span>G</span>Continue with Google</button>
-<div id="message" class="message"></div>
+<div id="message" class="message" role="status" aria-live="polite"></div>
 <div class="switch" id="switchText">Don't have an account? <a href="#" id="switchLink">Create one</a></div>
+<a class="back" href="wholesale-access.html">Wholesale enquiries &amp; approved login</a>
 <a class="back" href="index.html">← Back to Navya Medico</a>
 </div>
 <script>
 const firebaseConfig={apiKey:"AIzaSyCIU2hoNW-WgsiOsFQTOtUSwgHoeb2NqrM",authDomain:"navya-medico.firebaseapp.com",projectId:"navya-medico",storageBucket:"navya-medico.firebasestorage.app",messagingSenderId:"168152319649",appId:"1:168152319649:web:79d3c8283d7ef48f5f52e0",measurementId:"G-LCEM6V9G76"};
-firebase.initializeApp(firebaseConfig);const auth=firebase.auth();const provider=new firebase.auth.GoogleAuthProvider();let mode='login';
+firebase.initializeApp(firebaseConfig);const auth=firebase.auth();const provider=new firebase.auth.GoogleAuthProvider();
+const destination=location.search==='?next=wholesale'?'wholesale-access.html':location.search==='?next=retail'?'retail.html':'dashboard.html';let mode='login';
 const $=id=>document.getElementById(id);function msg(text,type='error'){$('message').textContent=text;$('message').className='message '+type}
-function setMode(next){mode=next;const signup=mode==='signup';$('loginTab').classList.toggle('active',!signup);$('signupTab').classList.toggle('active',signup);$('title').textContent=signup?'Create your account':'Welcome back';$('subtitle').textContent=signup?'Use email or Google to get started':'Login to your Navya Medico account';$('submitBtn').textContent=signup?'Create account':'Login';$('password').autocomplete=signup?'new-password':'current-password';$('forgotBtn').classList.toggle('hidden',signup);$('switchText').innerHTML=signup?'Already have an account? <a href="#" id="switchLink">Login</a>':'Don\'t have an account? <a href="#" id="switchLink">Create one</a>';$('switchLink').onclick=e=>{e.preventDefault();setMode(signup?'login':'signup')};msg('','')}
-$('loginTab').onclick=()=>setMode('login');$('signupTab').onclick=()=>setMode('signup');$('authForm').addEventListener('submit',async e=>{e.preventDefault();msg('');const email=$('email').value.trim(),password=$('password').value;$('submitBtn').disabled=true;try{if(mode==='signup')await auth.createUserWithEmailAndPassword(email,password);else await auth.signInWithEmailAndPassword(email,password)}catch(err){msg(err.message.replace('Firebase: ','').replace(/^Error \([^)]*\): /,''))}finally{$('submitBtn').disabled=false}});
-$('googleBtn').onclick=async()=>{msg('');try{await auth.signInWithPopup(provider)}catch(err){msg(err.message.replace('Firebase: ',''))}};
-$('forgotBtn').onclick=async()=>{const email=$('email').value.trim();if(!email){msg('Please enter your email first.');return}try{await auth.sendPasswordResetEmail(email);msg('Password reset email sent. Check your inbox.','success')}catch(err){msg(err.message.replace('Firebase: ',''))}};
-auth.onAuthStateChanged(user=>{ if(user){ location.replace('dashboard.html'); } });
+function setMode(next){mode=next;const signup=mode==='signup';$('password').value='';$('loginTab').classList.toggle('active',!signup);$('signupTab').classList.toggle('active',signup);$('title').textContent=signup?'Create your account':'Welcome back';$('subtitle').textContent=signup?'Create a retail account. Wholesale requires shop approval.':'Use your Navya Medico password or continue with Google.';$('submitBtn').textContent=signup?'Create account':'Login';$('password').autocomplete=signup?'new-password':'current-password';$('forgotBtn').classList.toggle('hidden',signup);$('switchText').innerHTML=signup?'Already have an account? <a href="#" id="switchLink">Login</a>':'Don\'t have an account? <a href="#" id="switchLink">Create one</a>';$('switchLink').onclick=e=>{e.preventDefault();if(!busy)setMode(signup?'login':'signup')};msg('','')}
+let busy=false;
+function setBusy(value){busy=value;for(const id of ['loginTab','signupTab','submitBtn','googleBtn','forgotBtn']) $(id).disabled=value;}
+const neutralReset='If an account exists for this email, check its inbox for a reset link.';
+$('loginTab').onclick=()=>{if(!busy)setMode('login')};$('signupTab').onclick=()=>{if(!busy)setMode('signup')};
+$('authForm').addEventListener('submit',async e=>{
+ e.preventDefault();if(busy)return;msg('');const email=$('email').value.trim(),password=$('password').value;const signup=mode==='signup';setBusy(true);
+ try{if(signup)await auth.createUserWithEmailAndPassword(email,password);else await auth.signInWithEmailAndPassword(email,password)}
+ catch(err){msg(err.code==='auth/network-request-failed'?'Connection failed. Try again.':signup?'Unable to create account. Try signing in or resetting your password.':'Unable to sign in. Check your details or reset your password.')}
+ finally{$('password').value='';setBusy(false)}
+});
+$('googleBtn').onclick=async()=>{if(busy)return;msg('');setBusy(true);try{await auth.signInWithPopup(provider)}catch(err){msg('Google sign-in did not complete. Please try again.')}finally{setBusy(false)}};
+$('forgotBtn').onclick=async()=>{if(busy)return;const email=$('email').value.trim();if(!email||!$('email').checkValidity()){msg('Please enter a valid email first.');return}setBusy(true);try{await auth.sendPasswordResetEmail(email);msg(neutralReset,'success')}catch(err){if(err.code==='auth/user-not-found')msg(neutralReset,'success');else msg('Could not request reset. Please try again later.')}finally{setBusy(false)}};
+setMode('login');setBusy(false);
+auth.onAuthStateChanged(user=>{if(user)location.replace(destination)},()=>{msg('Authentication is unavailable. Reload to try again.');setBusy(true)});
 </script>
 </body></html>

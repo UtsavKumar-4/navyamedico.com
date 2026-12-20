@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<meta http-equiv="Content-Security-Policy" content="base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="referrer" content="no-referrer">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Navya Medico — Admin</title>
@@ -20,9 +22,10 @@
     appId: "1:168152319649:web:79d3c8283d7ef48f5f52e0",
     measurementId: "G-LCEM6V9G76"
   };
-  firebase.initializeApp(firebaseConfig);
-  const nmDb = firebase.firestore();
-  const auth = firebase.auth();
+  // Keep the shop operator's session separate from the storefront.
+  const adminApp = firebase.initializeApp(firebaseConfig, 'navya-admin');
+  const nmDb = adminApp.firestore();
+  const auth = adminApp.auth();
 </script>
 <style>
   :root{
@@ -78,6 +81,11 @@
   .save-btn:hover{background:var(--pine-light);}
   .cancel-btn{background:var(--ink-soft);color:#fff;border:none;padding:11px 22px;border-radius:100px;font-weight:600;font-size:13.5px;cursor:pointer;margin-left:8px;display:none;}
 
+  #ordersTab .panel,.panel:has(#medTableBody){overflow-x:auto}
+  td{overflow-wrap:anywhere;min-width:62px}
+  td .delivery{white-space:pre-line;overflow-wrap:anywhere;min-width:110px}
+  #ordersTab table{min-width:750px}
+  #medsTab table{min-width:700px}
   table{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:20px;}
   th{text-align:left;color:var(--ink-soft);font-weight:500;font-size:11px;text-transform:uppercase;letter-spacing:0.03em;padding:6px 8px;border-bottom:1px solid var(--foil-line);}
   td{padding:8px;border-bottom:1px solid var(--foil-line);vertical-align:top;}
@@ -106,7 +114,21 @@
     .stat-cards{grid-template-columns:1fr;}
     header .links{display:none;}
   }
+
+  .helper{font-size:13px;color:var(--ink-soft);margin:8px 0 16px}
+  #dealerStatus:not(:empty){font-weight:600;color:var(--pine);padding:10px;background:var(--foil);border-radius:9px;overflow-wrap:anywhere}
+  .decisionRow,.decisionButtons{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+  .decisionRow{border-top:1px solid var(--foil-line);padding:17px 0;font-size:14px;overflow-wrap:anywhere}
+  .decisionRow>div{min-width:0}.decisionRow details,.decisionRow small{font-size:12px;color:var(--ink-soft)}
+  .decisionButtons{justify-content:start}.negative{color:#923c25;background:#fbede7}.negative:hover{background:#fbe2d5}
+  .reviewBadge{font-size:11px;padding:4px 9px;border-radius:20px;text-transform:capitalize;background:#f1f2ed}
+  .reviewBadge.pending{background:#ffefcf;color:#76420e}.reviewBadge.approved{background:var(--foil);color:var(--pine)}
+  summary{cursor:pointer;font-weight:600}#adminIdentity{overflow-wrap:anywhere;min-width:0}
+  @media(max-width:640px){.panel{padding:16px}.wrap{padding-inline:12px}.admin-tab{padding:8px 12px}.admin-tabs{gap:6px}.stat-cards{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.stat-card{padding:10px;overflow-wrap:anywhere}.stat-card .num{font-size:20px}}
 </style>
+<script src="shop-stock.js"></script>
+<script src="shop-orders.js"></script>
+<link rel="stylesheet" href="shop-orders.css">
 </head>
 <body>
 
@@ -121,7 +143,7 @@
   <div class="links">
     <a href="index.html">View site</a>
     <a href="retail.html">Retail store</a>
-    <a href="wholesale.html">Wholesale portal</a>
+    <a href="wholesale-access.html">Wholesale portal</a>
   </div>
 </header>
 
@@ -130,7 +152,7 @@
   <div class="login-box" id="loginBox">
     <h2>Admin login</h2>
     <p>Sign in with your authorized Firebase Admin account.</p>
-    <form id="adminLoginForm">
+    <form method="post" id="adminLoginForm">
       <label for="adminEmail">Email</label>
       <input type="email" id="adminEmail" autocomplete="username" required>
       <label for="passInput">Password</label>
@@ -158,11 +180,39 @@
 
     <div class="admin-tabs">
       <button class="admin-tab active" data-atab="meds">Medicines &amp; stock</button>
+      <button class="admin-tab" data-atab="dealers">Wholesale requests<span id="reviewCount"></span></button>
       <button class="admin-tab" data-atab="orders">Orders</button>
       <button class="admin-tab" data-atab="pay">Payment (UPI)</button>
     </div>
 
+    <section id="dealersTab" style="display:none">
+      <div class="panel admin-body">
+        <h3>Wholesale enquiries</h3>
+        <p class="helper">Review each business and any applicable licence before approval. An approved buyer signs in with their verified email and own password. Never request a password or OTP.</p>
+        <p id="dealerStatus" class="helper" role="status" aria-live="polite"></p>
+        <div class="row2">
+          <div><label for="reviewFilter">Show</label><select id="reviewFilter"><option value="all">All accounts</option><option value="pending">Awaiting review</option><option value="approved">Approved</option><option value="declined">Declined</option><option value="revoked">Revoked</option></select></div>
+          <div><label for="reviewSearch">Find a buyer</label><input id="reviewSearch" type="search" placeholder="Business, email or mobile"></div>
+        </div>
+        <div id="dealerList" aria-live="polite"></div>
+      </div>
+      <details class="panel admin-body">
+        <summary>Review a phone or WhatsApp enquiry</summary>
+        <p class="helper">Find or create the buyer in Firebase Authentication. Check the exact UID and email. The buyer sets their own password using the email reset link on the wholesale login page and verifies their email.</p>
+        <label for="dealerUid">Firebase Authentication UID</label><input id="dealerUid" type="text" maxlength="128" autocomplete="off">
+        <label for="dealerEmail">Approved email</label><input id="dealerEmail" type="email" maxlength="254" autocomplete="off">
+        <div class="decisionButtons">
+          <button class="save-btn" type="button" id="approveDealerBtn">Approve account</button>
+          <button class="save-btn negative" type="button" id="revokeDealerBtn">Revoke access</button>
+        </div>
+      </details>
+    </section>
     <div id="medsTab">
+      <div class="panel admin-body">
+        <h3>Catalogue</h3><label for="catalogMode">Store</label>
+        <select id="catalogMode"><option value="catalog">Retail catalogue</option><option value="wholesale_catalog">Private wholesale catalogue</option></select>
+        <p style="font-size:13px;margin-top:8px">To share a batch, edit its retail listing and set a private wholesale rate. Standalone wholesale batches have separate stock.</p>
+      </div>
       <div class="panel admin-body">
         <h3 id="formTitle">Add medicine</h3>
         <form id="medForm">
@@ -199,6 +249,14 @@
             <div><label for="medStock">Stock (units)</label><input type="number" id="medStock" min="0" step="1" value="0"></div>
           </div>
 
+          <div id="linkedFields">
+            <label><input type="checkbox" id="publishTrade" style="width:auto;margin-right:7px"> Also sell this batch wholesale with shared stock</label>
+            <div id="tradePriceBox" hidden>
+              <label for="tradePrice">Private wholesale price per pack (₹)</label>
+              <input type="number" id="tradePrice" min="0.01" step="0.01" placeholder="Enter your approved rate">
+              <p class="helper">Both stores share the same quantity. Only approved buyers see the wholesale rate. Unchecking this box removes that listing on save.</p>
+            </div>
+          </div>
           <div class="row2">
             <div><label for="medBatch">Batch no.</label><input type="text" id="medBatch" placeholder="e.g. B-2201"></div>
             <div><label for="medExpiry">Expiry (month/year)</label><input type="month" id="medExpiry"></div>
@@ -228,12 +286,12 @@
     <div id="ordersTab" style="display:none;">
       <div class="stat-cards" id="salesStatCards">
         <div class="stat-card"><div class="num" id="statTodayOrders">0</div><div class="label">Orders today</div></div>
-        <div class="stat-card"><div class="num" id="statTodaySales">₹0</div><div class="label">Order value today</div></div>
+        <div class="stat-card"><div class="num" id="statTodaySales">₹0</div><div class="label">Requested value today (not revenue)</div></div>
         <div class="stat-card"><div class="num" id="statPendingOrders">0</div><div class="label">Pending / not delivered</div></div>
       </div>
       <div class="panel">
         <h3>All orders</h3>
-        <p style="font-size:12px;color:var(--ink-soft);">Newest first. Verify product prices, stock, prescriptions and any UPI payment directly before confirming or dispatching. Totals are customer-submitted requests, not confirmed revenue.</p>
+        <p style="font-size:12px;color:var(--ink-soft);">Check prices, stock and prescriptions. For UPI, match the full credit in your bank or UPI app before choosing Confirm payment. Confirming the order then deducts stock. Cancellation restores allocated stock. Handle refunds separately.</p>
         <table>
           <thead><tr><th>Order ID</th><th>Store</th><th>Customer</th><th>Items</th><th>Total</th><th>Payment</th><th>Status</th><th>Placed</th></tr></thead>
           <tbody id="ordersTableBody"></tbody>
@@ -279,26 +337,163 @@
   let listenerVersion = 0;
   let subscriptions = [];
   const ready = new Set();
+  const versions = new Map();
+  const saving = new Set();
   function canManage(key) {
     return !!authorizedUser && auth.currentUser === authorizedUser && ready.has(key);
   }
   async function saveShared(key, value){
-    if(!canManage(key)) return false;
+    if(!canManage(key) || saving.has(key) || !versions.has(key)) return false;
+    const user = authorizedUser, generation = listenerVersion, expected = versions.get(key);
+    const ref = nmDb.collection('navya_medico').doc(key);
+    saving.add(key);
     try{
-      await nmDb.collection('navya_medico').doc(key).set({ value, updatedAt: Date.now() });
+      await nmDb.runTransaction(async tx=>{
+        const current = await tx.get(ref);
+        if(authorizedUser !== user || auth.currentUser !== user || generation !== listenerVersion) throw Error('Session changed');
+        const actual = current.exists ? current.data().updatedAt ?? null : null;
+        if(actual !== expected) throw Error('Document changed; reload before saving');
+        tx.set(ref, {value, updatedAt: Math.max(Date.now(), (expected || 0)+1)});
+      });
       return true;
     }catch(err){
       console.error('Firestore save failed for', key, err);
       return false;
+    }finally{if(generation===listenerVersion)saving.delete(key);}
+  }
+
+  const finalPrice=ShopStock.price;
+  let catalog = [];
+  let catalogMode = 'catalog';
+  const catalogues = {catalog:[],wholesale_catalog:[]};
+  let dealerSaving=false;
+  const stores=['catalog','wholesale_catalog'];
+  const canEditStock=()=>stores.every(canManage)&&canManage('orders')&&!stores.some(k=>saving.has(k));
+  let editingVersions=null;
+  function updateTradeFields(){
+    el('linkedFields').hidden=catalogMode!=='catalog';
+    el('tradePriceBox').hidden=!el('publishTrade').checked;
+    el('tradePrice').required=el('publishTrade').checked&&catalogMode==='catalog';
+    el('tradePrice').disabled=!el('tradePrice').required;
+  }
+  document.getElementById('publishTrade').addEventListener('change',updateTradeFields);
+  const stockRef=key=>nmDb.collection('navya_medico').doc(key);
+  const revision=s=>s.exists?s.data().updatedAt??null:null;
+  const rows=s=>s.exists?s.data().value:[];
+  function writeStock(tx,changes,snapshots){
+    for(const [key,value] of Object.entries(changes)){
+      const saved=revision(snapshots[stores.indexOf(key)])||0;
+      tx.set(stockRef(key),{value,updatedAt:Math.max(Date.now(),saved+1)});
     }
   }
-
-  function finalPrice(p){
-    const disc = Number(p.discount) || 0;
-    return Math.round(Number(p.mrp) * (1 - disc / 100));
+  async function saveProduct(store,item,privatePrice,remove=false){
+    if(!canEditStock())return false;
+    const user=authorizedUser,gen=listenerVersion;
+    const expected=!remove&&editingVersions?editingVersions:stores.map(k=>versions.get(k));
+    const original=catalogues[store].find(p=>p.id===item.id);
+    const linked=catalogues.wholesale_catalog.some(p=>p.id===item.id&&p.linkedRetail);
+    const changed=original&&['name','pack','batch','expiry'].some(k=>item[k]!==original[k]);
+    if((remove||changed||(linked&&privatePrice==null))&&orders.some(o=>!['Delivered','Cancelled'].includes(o.status)&&o.items?.some(l=>l.productId===item.id))){
+      showToast('Finish outstanding orders before changing this batch or removing its listing.',true);return false;
+    }
+    stores.forEach(k=>saving.add(k));updateControls();
+    try{
+      await nmDb.runTransaction(async tx=>{
+        const snapshots=await Promise.all(stores.map(k=>tx.get(stockRef(k))));
+        if(authorizedUser!==user||auth.currentUser!==user||gen!==listenerVersion||snapshots.some((s,i)=>revision(s)!==expected[i]))throw Error('The catalogue changed. Reopen the item before saving.');
+        const changes=ShopStock.projections(rows(snapshots[0]),rows(snapshots[1]),item,store,privatePrice,remove);
+        writeStock(tx,changes,snapshots);
+      });
+      return gen===listenerVersion&&auth.currentUser===user;
+    }catch(e){
+      if(gen===listenerVersion)showToast(e.code?'Unable to save stock. Verify the connection and permissions.':e.message,true);
+      return false;
+    }finally{if(gen===listenerVersion){stores.forEach(k=>saving.delete(k));updateControls();}}
   }
 
-  let catalog = [];
+
+  document.getElementById('catalogMode').addEventListener('change', e=>{
+    if(!['catalog','wholesale_catalog'].includes(e.target.value))return;
+    catalogMode=e.target.value;catalog=catalogues[catalogMode];
+    resetForm();renderTable();renderStats();updateControls();
+  });
+  const enquiries=new Map(),decisions=new Map();
+  function canReview(){
+    return canManage('enquiries')&&canManage('decisions')&&!dealerSaving;
+  }
+  function dealerRows(){
+    return [...new Set([...enquiries.keys(),...decisions.keys()])].map(uid=>{
+      const ask=enquiries.get(uid),grant=decisions.get(uid);
+      const status=!grant?'pending':grant.approved===true?'approved':grant.decision==='declined'?'declined':'revoked';
+      return {uid,ask,grant,email:grant?.email||ask?.email,status};
+    });
+  }
+  function renderDealers(){
+    const container=el('dealerList');
+    if(!canManage('enquiries')||!canManage('decisions')){
+      container.textContent='Waiting for a secure connection…';el('reviewCount').textContent='';return;
+    }
+    const rows=dealerRows(),filter=el('reviewFilter').value||'all',term=el('reviewSearch').value.trim().toLowerCase();
+    const pending=rows.filter(r=>r.status==='pending').length;
+    el('reviewCount').textContent=pending?' · '+pending:'';
+    const visible=rows.filter(r=>(filter==='all'||filter===r.status)&&[r.email,r.ask?.business,r.ask?.phone,r.ask?.town].join(' ').toLowerCase().includes(term));
+    visible.sort((a,b)=>Number(b.status==='pending')-Number(a.status==='pending')||(b.ask?.createdAt?.seconds||0)-(a.ask?.createdAt?.seconds||0));
+    container.innerHTML=visible.map(({uid,ask,email,status})=>{
+      const action=(decision,label,cls='')=>`<button type="button" class="save-btn ${cls}" data-uid="${escapeHtml(uid)}" data-decision="${decision}" ${canReview()?'':'disabled'}>${label}</button>`;
+      const detail=ask?[ask.town,ask.phone,ask.createdAt?.toDate?.().toLocaleDateString('en-IN')].filter(Boolean).join(' · '):'Phone or WhatsApp enquiry';
+      return `<div class="decisionRow"><div><b>${escapeHtml(ask?.business||'Direct review')}</b> <span class="reviewBadge ${status}">${status}</span>
+       <div>${escapeHtml(email)}</div><small>${escapeHtml(detail)}</small><details><summary>Account ID</summary>${escapeHtml(uid)}</details></div>
+       <div class="decisionButtons">${status==='approved'?action('revoked','Revoke access','negative'):
+       action('approved',status==='pending'?'Approve':'Reapprove')+(status==='pending'?action('declined','Decline','negative'):'')}</div></div>`;
+    }).join('')||'<p class="helper">No matching wholesale enquiries.</p>';
+  }
+  async function review(uid,email,decision){
+    if(!canReview())return;
+    const before=decisions.get(uid),ask=enquiries.get(uid);
+    if(!/^[A-Za-z0-9_-]{1,128}$/.test(uid)||!email||!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){
+      el('dealerStatus').textContent='Enter the correct Firebase UID and email.';return;
+    }
+    if((before&&email!==before.email)||(ask&&ask.email!==email)){
+      el('dealerStatus').textContent='Email does not match this UID. Verify the account before changing access.';return;
+    }
+    const verb={approved:'Approve wholesale access for',declined:'Decline the enquiry from',revoked:'Revoke wholesale access for'}[decision];
+    if(!verb||!confirm(verb+' '+email+'?'))return;
+    const user=authorizedUser,generation=listenerVersion;
+    dealerSaving=true;updateControls();
+    const active=()=>authorizedUser===user&&auth.currentUser===user&&generation===listenerVersion;
+    try{
+      const ref=nmDb.collection('wholesale_access').doc(uid);
+      const request=nmDb.collection('wholesale_enquiries').doc(uid);
+      await nmDb.runTransaction(async tx=>{
+        const [access,submission]=await Promise.all([tx.get(ref),tx.get(request)]);
+        const old=access.exists?access.data():null;
+        if(!active()||!!old!==!!before||old?.email!==before?.email||old?.approved!==before?.approved||
+           old?.decision!==before?.decision||old?.reviewedAt?.toMillis()!==before?.reviewedAt?.toMillis()||
+           !!ask!==submission.exists||(submission.exists&&submission.data().email!==email))throw Error('Changed');
+        tx.set(ref,{approved:decision==='approved',email,decision,reviewedAt:firebase.firestore.FieldValue.serverTimestamp()});
+      });
+      if(active()){
+        el('dealerStatus').textContent='Wholesale access for '+email+' · '+decision+'.';
+        el('dealerUid').value=el('dealerEmail').value='';
+        showToast('Wholesale review saved.');
+      }
+    }catch{
+      if(active())el('dealerStatus').textContent='Review could not be saved. Check the latest status and reconnect.';
+    }finally{if(active()){dealerSaving=false;updateControls();}}
+  }
+  document.getElementById('reviewFilter').addEventListener('change',renderDealers);
+  document.getElementById('reviewSearch').addEventListener('input',renderDealers);
+  document.getElementById('dealerList').addEventListener('click',e=>{
+    const btn=e.target.closest('button[data-decision]');if(!btn)return;
+    const row=dealerRows().find(r=>r.uid===btn.dataset.uid);
+    if(row)return review(row.uid,row.email,btn.dataset.decision);
+  });
+  document.getElementById('approveDealerBtn').addEventListener('click',()=>review(el('dealerUid').value.trim(),el('dealerEmail').value.trim(),'approved'));
+  document.getElementById('revokeDealerBtn').addEventListener('click',()=>{
+    const uid=el('dealerUid').value.trim();
+    return review(uid,decisions.get(uid)?.email,'revoked');
+  });
+
   let settings = { upiId:'' };
 
   function renderStats(){
@@ -329,26 +524,32 @@
         <td>₹${escapeHtml(p.mrp)}</td>
         <td>${escapeHtml(p.discount || 0)}%</td>
         <td>₹${price}</td>
-        <td style="${stockColor}">${stock}</td>
+        <td style="${stockColor}">${stock === 0 ? '0 · Out of stock' : stock}</td>
         <td>${escapeHtml(p.batch || '—')}</td>
         <td>${escapeHtml(p.expiry || '—')}</td>
         <td class="row-actions">
-          <button class="e-edit">Edit</button>
-          <button class="e-delete danger" data-confirm="0">Delete</button>
+          ${p.linkedRetail?'Shared · edit in Retail':'<button class="e-edit">Edit</button> <button class="e-delete danger" data-confirm="0">Delete</button>'}
         </td>
       </tr>`;
     }).join('');
   }
 
   document.getElementById('medTableBody').addEventListener('click', async (e) => {
-    if(!canManage('catalog')) return;
+    const selectedCatalog=catalogMode;
+    if(!canEditStock()) return;
     const row = e.target.closest('tr');
     if(!row) return;
     const id = row.dataset.id;
     const item = catalog.find(p => p.id === id);
     if(!item) return;
 
+    if(item.linkedRetail){showToast('Edit this shared batch from the retail catalogue.');return;}
     if(e.target.classList.contains('e-edit')){
+      editingVersions=stores.map(k=>versions.get(k));
+      const linked=selectedCatalog==='catalog'&&catalogues.wholesale_catalog.find(p=>p.id===id&&p.linkedRetail);
+      el('publishTrade').checked=!!linked;
+      el('tradePrice').value=linked?linked.sellPaise/100:'';
+      updateTradeFields();
       document.getElementById('medId').value = item.id;
       document.getElementById('medName').value = item.name || '';
       document.getElementById('medCompany').value = item.company || '';
@@ -373,13 +574,14 @@
         e.target._t = setTimeout(() => { e.target.dataset.confirm = '0'; e.target.textContent = 'Delete'; }, 3000);
         return;
       }
-      const saved = await saveShared('catalog', catalog.filter(p => p.id !== id));
-      if(canManage('catalog')) showToast(saved ? 'Medicine removed.' : 'Could not remove medicine.', !saved);
+      const saved=await saveProduct(selectedCatalog,item,null,true);
+      if(saved&&catalogMode===selectedCatalog){resetForm();showToast('Medicine removed.');}
     }
   });
 
   function resetForm(){
     document.getElementById('medForm').reset();
+    editingVersions=null;el('publishTrade').checked=false;el('tradePrice').value='';updateTradeFields();
     document.getElementById('medId').value = '';
     document.getElementById('formTitle').textContent = 'Add medicine';
     document.getElementById('medSaveBtn').textContent = 'Add medicine';
@@ -389,34 +591,31 @@
 
   document.getElementById('medForm').addEventListener('submit', async (e) => {
     e.preventDefault();
-    if(!canManage('catalog')) return;
+    const selectedCatalog=catalogMode;
+    if(!canEditStock()) return;
     const id = document.getElementById('medId').value || ('p' + Date.now());
     const entry = {
-      id,
+      id,exactPrice:true,
       name: document.getElementById('medName').value.trim(),
       company: document.getElementById('medCompany').value.trim(),
       type: document.getElementById('medType').value,
       category: document.getElementById('medCategory').value,
       pack: document.getElementById('medPack').value.trim(),
-      mrp: parseFloat(document.getElementById('medMrp').value) || 0,
-      discount: parseFloat(document.getElementById('medDiscount').value) || 0,
-      stock: parseInt(document.getElementById('medStock').value, 10) || 0,
+      mrp: Number(document.getElementById('medMrp').value),
+      discount: Number(document.getElementById('medDiscount').value),
+      stock: Number(document.getElementById('medStock').value),
       batch: document.getElementById('medBatch').value.trim(),
       expiry: document.getElementById('medExpiry').value,
       rx: document.getElementById('medRx').checked
     };
-    if(!entry.name || entry.mrp <= 0){
-      showToast('Please enter at least a medicine name and MRP.', true);
+    if(entry.category === 'prescription') entry.rx = true;
+    if(finalPrice(entry)<=0 || !entry.name || entry.name.length > 240 || entry.pack.length > 240 || !Number.isFinite(entry.mrp) || entry.mrp <= 0 || entry.mrp > 10000000 || !Number.isFinite(entry.discount) || entry.discount < 0 || entry.discount > 100 || !Number.isInteger(entry.stock) || entry.stock < 0 || entry.stock > 10000000){
+      showToast('Enter valid medicine details, price, discount and whole-number stock.', true);
       return;
     }
-    const idx = catalog.findIndex(p => p.id === id);
-    const next = [...catalog];
-    if(idx >= 0) next[idx] = entry; else next.push(entry);
-    const saved = await saveShared('catalog', next);
-    if(canManage('catalog')) {
-      if(saved) resetForm();
-      showToast(saved ? 'Medicine saved.' : 'Could not save medicine.', !saved);
-    }
+    const privatePrice=selectedCatalog==='catalog'&&el('publishTrade').checked?Math.round(Number(el('tradePrice').value)*100):null;
+    const saved=await saveProduct(selectedCatalog,entry,privatePrice);
+    if(saved&&catalogMode===selectedCatalog){resetForm();showToast('Medicine saved.');}
   });
 
   document.querySelectorAll('.admin-tab').forEach(tab => {
@@ -425,6 +624,7 @@
       tab.classList.add('active');
       const target = tab.dataset.atab;
       document.getElementById('medsTab').style.display = (target === 'meds') ? 'block' : 'none';
+      document.getElementById('dealersTab').style.display=target==='dealers'?'block':'none';
       document.getElementById('ordersTab').style.display = (target === 'orders') ? 'block' : 'none';
       document.getElementById('payTab').style.display = (target === 'pay') ? 'block' : 'none';
     });
@@ -449,11 +649,28 @@
   function renderSalesStats(){
     const today = new Date();
     const todays = orders.filter(o => isSameDay(o.createdAt, today));
-    const todaysSales = todays.reduce((sum, o) => sum + (Number(o.total) || 0), 0);
+    const todaysSales = todays.filter(o=>o.status !== "Cancelled").reduce((sum, o) => sum + Math.round((Number(o.total) || 0)*100), 0)/100;
     const pending = orders.filter(o => o.status && o.status !== 'Delivered' && o.status !== 'Cancelled').length;
     document.getElementById('statTodayOrders').textContent = todays.length;
     document.getElementById('statTodaySales').textContent = '₹' + todaysSales;
     document.getElementById('statPendingOrders').textContent = pending;
+  }
+
+  function paymentCell(o){
+    const confirmed = ShopOrders.paid(o);
+    const when = confirmed && o.paymentConfirmedAt ? ShopOrders.dateText(o.paymentConfirmedAt) : '';
+    const review = o.payMethod === 'upi' && o.status === 'Cancelled';
+    return `<td class="order-payment-cell">
+      ${ShopOrders.paymentText(o)}
+      ${when ? `<small>${escapeHtml(when)}</small>` : ''}
+      ${ShopOrders.canConfirmPayment(o) ? '<button type="button" data-confirm-payment>Confirm payment</button>' : ''}
+      ${review ? `<small class="refund-note">${confirmed ? 'Check manual refund' : 'Check for any credit before closing'}</small>` : ''}
+    </td>`;
+  }
+
+  function orderActions(o){
+    return ShopStock.next(o.status).filter(status =>
+      status !== 'Confirmed' || o.payMethod === 'cod' || ShopOrders.paid(o));
   }
 
   function renderOrders(){
@@ -463,45 +680,105 @@
       return;
     }
     tbody.innerHTML = orders.map(o => {
-      const itemsSummary = (Array.isArray(o.items) ? o.items.filter(it => it && typeof it === 'object') : []).map(it => `${escapeHtml(it.name)} x${escapeHtml(it.qty)}`).join(', ');
-      const statusOptions = ORDER_STATUSES.map(s => `<option value="${s}" ${o.status === s ? 'selected' : ''}>${s}</option>`).join('');
-      const placedDate = o.createdAt ? new Date(o.createdAt).toLocaleString('en-IN', { day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit' }) : '—';
+      const itemsSummary = (Array.isArray(o.items) ? o.items.filter(it => it && typeof it === 'object') : []).map(it => `${escapeHtml(it.name)} × ${escapeHtml(it.qty)}<br><small>${escapeHtml(it.pack)} · ₹${escapeHtml(it.price??'—')} each</small>`).join('<br>');
+      const statusOptions = [o.status,...orderActions(o)].filter(s=>ORDER_STATUSES.includes(s)).map(s => `<option value="${s}" ${o.status === s ? 'selected' : ''}>${s}</option>`).join('');
+      const placedDate = o.createdAt ? ShopOrders.dateText(o.createdAt) : '—';
       return `<tr data-order-id="${escapeHtml(o.id)}">
         <td class="mono">${escapeHtml(o.id)}</td>
         <td><span class="store-tag ${o.store === 'wholesale' ? 'wholesale' : ''}">${escapeHtml(o.store || '—')}</span></td>
-        <td>${escapeHtml(o.name || '')}<br><span style="color:var(--ink-soft);">${escapeHtml(o.phone || '')}</span></td>
+        <td>${escapeHtml(o.name || '')}<br><span style="color:var(--ink-soft);">${escapeHtml(o.phone || '')}</span>
+          <details><summary>Delivery</summary><div class="delivery">${escapeHtml(o.address || 'Check with buyer')}</div></details></td>
         <td style="max-width:220px;">${itemsSummary}</td>
         <td>₹${escapeHtml(o.total)}</td>
-        <td>${o.payMethod === 'upi' ? 'UPI (unverified)' : 'COD'}</td>
-        <td><select class="order-status-select">${statusOptions}</select></td>
+        ${paymentCell(o)}
+        <td><select class="order-status-select" aria-label="Status of ${escapeHtml(o.id)}">${statusOptions}</select>
+          ${o.cancelledBy === 'customer' ? '<small class="cancelled-customer">Cancelled by customer</small>' : ''}
+        </td>
         <td style="color:var(--ink-soft);font-size:11.5px;">${placedDate}</td>
       </tr>`;
     }).join('');
   }
 
-  document.getElementById('ordersTableBody').addEventListener('change', async (e) => {
-    if(!canManage('orders') || !e.target.classList.contains('order-status-select')) return;
-    const row = e.target.closest('tr');
-    if(!row) return;
-    const orderId = row.dataset.orderId;
-    const newStatus = e.target.value;
-    if(!ORDER_STATUSES.includes(newStatus) || !orders.some(o => o.id === orderId)) return;
-    try{
-      await nmDb.collection('orders').doc(orderId).update({ status: newStatus });
-      if(canManage('orders')) showToast(`Order ${orderId} marked ${newStatus}.`);
-    }catch(err){
-      console.error('Status update failed', err);
-      if(canManage('orders')) showToast('Could not update status — please try again.', true);
+  const updating=new Set();
+  document.getElementById('ordersTableBody').addEventListener('click', async event => {
+    const button = event.target.closest('[data-confirm-payment]');
+    if(!button || !canManage('orders')) return;
+    const id = button.closest('tr').dataset.orderId;
+    const current = orders.find(o => o.id === id);
+    if(!current || updating.has(id) || !ShopOrders.canConfirmPayment(current)) return;
+    if(!confirm(`Confirm UPI payment of ₹${current.total} for order ${id}?\n\nCheck that this exact credit is in the shop’s bank or UPI app and has not been used for another order. This records a manual confirmation only.`)) return;
+    const generation = listenerVersion, user = authorizedUser;
+    const active = () => generation === listenerVersion && user === auth.currentUser && user === authorizedUser;
+    updating.add(id);
+    updateControls();
+    try {
+      await nmDb.runTransaction(async tx => {
+        const ref = nmDb.collection('orders').doc(id);
+        const latest = (await tx.get(ref)).data();
+        if(!active() || !latest || latest.userId !== current.userId || latest.total !== current.total ||
+          latest.status !== current.status || !ShopOrders.canConfirmPayment(latest))
+          throw Error('Order changed. Review the latest payment and status.');
+        tx.update(ref, {paymentStatus:'Paid', paymentConfirmedAt:firebase.firestore.FieldValue.serverTimestamp()});
+      });
+      if(active()) showToast('UPI payment confirmed. Order status unchanged.');
+    } catch(err) {
+      if(active()) showToast(err.code ? 'Payment could not be confirmed. Check the order and connection.' : err.message, true);
+    } finally {
+      if(active()){ updating.delete(id); updateControls(); }
     }
+  });
+  document.getElementById('ordersTableBody').addEventListener('change',async e=>{
+    if(!canManage('orders')||!e.target.classList.contains('order-status-select'))return;
+    const orderId=e.target.closest('tr')?.dataset.orderId;
+    const target=e.target.value,current=orders.find(o=>o.id===orderId);
+    if(!current||updating.has(orderId)||!orderActions(current).includes(target)){renderOrders();updateControls();return;}
+    const confirming=target==='Confirmed',restore=target==='Cancelled'&&current.stockApplied===true;
+    if((confirming||restore)&&!canEditStock()){renderOrders();updateControls();return;}
+    if(confirming&&!confirm('Have you checked this order, prescription requirements, stock and payment? Confirming will deduct stock.')){renderOrders();updateControls();return;}
+    if(target==='Cancelled'){
+      const question=restore?'Cancel and return the allocated units to stock?':'Cancel this request? No automatic stock movement.';
+      const warning=current.payMethod==='upi'?'\nCheck the bank for this payment and arrange any refund manually.':'';
+      if(!confirm(question+warning)){renderOrders();updateControls();return;}
+    }
+    const gen=listenerVersion,user=authorizedUser;
+    const active=()=>gen===listenerVersion&&user===auth.currentUser&&authorizedUser===user;
+    updating.add(orderId);updateControls();
+    try{
+      await nmDb.runTransaction(async tx=>{
+        const orderRef=nmDb.collection('orders').doc(orderId);
+        const o=(await tx.get(orderRef)).data();
+        if(!o||!active())throw Error('Order or session unavailable.');
+        if(o.status===target)return;
+        if(o.status!==current.status||o.stockApplied!==current.stockApplied||o.paymentStatus!==current.paymentStatus||!orderActions(o).includes(target))throw Error('Order changed. Check its latest status.');
+        if(confirming&&o.store==='wholesale'){
+          const grant=await tx.get(nmDb.collection('wholesale_access').doc(o.userId));
+          if(!grant.exists||grant.data().approved!==true)throw Error('The wholesale account is no longer approved.');
+        }
+        const snapshots=confirming||restore?await Promise.all(stores.map(k=>tx.get(stockRef(k)))):[];
+        const month=new Date(Date.now()+19800000).toISOString().slice(0,7);
+        const result=ShopStock.adjust(o,target,snapshots.length?rows(snapshots[0]):[],snapshots.length?rows(snapshots[1]):[],month);
+        if(!active())throw Error('Session changed.');
+        writeStock(tx,result.changes,snapshots);
+        if(result.patch)tx.update(orderRef,result.patch);
+      });
+      if(active())showToast('Order marked '+target+'.');
+    }catch(err){if(active())showToast(err.code?'Order could not be updated. Check the connection.':err.message,true);}
+    finally{if(active()){updating.delete(orderId);renderOrders();updateControls();}}
   });
 
   // ---- authenticated admin session ----
   const el = id => document.getElementById(id);
   function setMessage(message) { el('loginError').textContent = message; }
   function updateControls() {
-    el('medSaveBtn').disabled = !canManage('catalog');
+    el('medSaveBtn').disabled = !canEditStock();
+    renderDealers();
+    el('approveDealerBtn').disabled = !canReview();
+    el('revokeDealerBtn').disabled = !canReview();
     el('saveUpiBtn').disabled = !canManage('settings');
-    el('adminDataStatus').textContent = ready.size === 3
+    document.querySelectorAll('.order-status-select,[data-confirm-payment]').forEach(node=>{
+      node.disabled=!canManage('orders') || updating.has(node.closest('tr')?.dataset.orderId) || node.options?.length===1;
+    });
+    el('adminDataStatus').textContent = ready.size === 6
       ? '' : 'Waiting for authorized database data. If this persists, check Firestore rules.';
   }
   function stopAdmin() {
@@ -509,7 +786,10 @@
     authorizedUser = null;
     for(const unsubscribe of subscriptions.splice(0)) unsubscribe();
     ready.clear();
-    catalog = [];
+    versions.clear(); saving.clear();
+    catalog=[];catalogues.catalog=[];catalogues.wholesale_catalog=[];catalogMode='catalog';el('catalogMode').value='catalog';
+    updating.clear();enquiries.clear();decisions.clear();el('reviewSearch').value='';el('reviewFilter').value='all';el('dealerList').textContent='';
+    dealerSaving=false;el('dealerUid').value='';el('dealerEmail').value='';el('dealerStatus').textContent='';
     settings = {upiId:''};
     orders = [];
     el('adminMain').style.display = 'none';
@@ -525,7 +805,7 @@
     updateControls();
   }
   function startAdmin(user) {
-    if(authorizedUser === user && subscriptions.length === 3) return;
+    if(authorizedUser === user && subscriptions.length === 6) return;
     stopAdmin();
     authorizedUser = user;
     const generation = listenerVersion;
@@ -533,9 +813,11 @@
       authorizedUser === user && auth.currentUser === user;
     function listen(key, ref, render) {
       subscriptions.push(ref.onSnapshot({includeMetadataChanges:true}, snapshot => {
-        if(!active() || snapshot.metadata.fromCache) return;
+        if(!active()) return;
+        if(snapshot.metadata.fromCache || snapshot.metadata.hasPendingWrites){ready.delete(key);updateControls();return;}
         try {
           render(snapshot);
+          if(['catalog','wholesale_catalog','settings'].includes(key)) versions.set(key,snapshot.exists ? snapshot.data().updatedAt ?? null : null);
           ready.add(key);
           updateControls();
         } catch(err) {
@@ -555,11 +837,11 @@
         setMessage('Database access failed. Check Firestore rules and retry access.');
       }));
     }
-    listen('catalog', nmDb.collection('navya_medico').doc('catalog'), doc => {
+    for(const key of ['catalog','wholesale_catalog']) listen(key, nmDb.collection('navya_medico').doc(key), doc => {
       const data = doc.exists ? doc.data().value : [];
       if(!Array.isArray(data)) throw Error('Invalid catalogue');
-      catalog = data.filter(p => p && typeof p === 'object' && typeof p.id === 'string');
-      renderTable(); renderStats();
+      catalogues[key] = data.filter(p => p && typeof p === 'object' && typeof p.id === 'string');
+      if(catalogMode===key){catalog=catalogues[key];renderTable();renderStats();}
     });
     listen('settings', nmDb.collection('navya_medico').doc('settings'), doc => {
       const value = doc.exists ? doc.data().value : {upiId:''};
@@ -571,6 +853,12 @@
       orders = snap.docs.map(d => ({...d.data(), id:d.id}));
       renderOrders(); renderSalesStats();
     });
+    for(const [key,name,map] of [['enquiries','wholesale_enquiries',enquiries],['decisions','wholesale_access',decisions]]){
+      listen(key,nmDb.collection(name),snap=>{
+        map.clear();
+        for(const d of snap.docs)map.set(d.id,d.data());
+      });
+    }
     el('adminIdentity').textContent = user.email;
     el('loginBox').style.display = 'none';
     el('adminMain').style.display = 'block';
@@ -621,6 +909,7 @@
     setMessage('Signing in…');
     try {
       if(email !== ADMIN_EMAIL) { setMessage('Use the authorized Admin email.'); return; }
+      await auth.setPersistence(firebase.auth.Auth.Persistence.SESSION);
       await auth.signInWithEmailAndPassword(email,password);
     } catch(err) { setMessage('Sign-in failed. Check your credentials and try again.'); }
     finally { el('passInput').value = ''; el('loginBtn').disabled = false; }
@@ -660,6 +949,11 @@
   }
   el('adminLogoutBtn').addEventListener('click', logout);
   el('switchAccountBtn').addEventListener('click', logout);
+  // A page restored by browser history must check the token again.
+  if(typeof window!=='undefined'){
+    window.addEventListener('pagehide',()=>{++authVersion;stopAdmin();});
+    window.addEventListener('pageshow',event=>{if(event.persisted)location.reload();});
+  }
   auth.onIdTokenChanged(checkAccess, () => {
     ++authVersion;
     showLogin('Authentication unavailable. Please try again.',auth.currentUser);
