@@ -1,7 +1,7 @@
 const {test,before,after}=require('node:test');
 const fs=require('node:fs');
 const {initializeTestEnvironment,assertSucceeds,assertFails}=require('@firebase/rules-unit-testing');
-const {doc,collection,getDoc,getDocs,setDoc,updateDoc,deleteDoc,query,where}=require('firebase/firestore');
+const {doc,collection,getDoc,getDocs,setDoc,updateDoc,deleteDoc,query,where,serverTimestamp}=require('firebase/firestore');
 const projectId='demo-navya-migration';
 const email='navyamedico2020@gmail.com';
 const eligible={email,email_verified:true,admin:true};
@@ -19,7 +19,7 @@ const settings=db=>doc(db,'navya_medico','settings');
 before(async()=>{
   env=await initializeTestEnvironment({projectId,firestore:{rules:fs.readFileSync('firestore.rules','utf8')}});
   alice=env.authenticatedContext('alice').firestore();
-  bob=env.authenticatedContext('bob',{email:'bob@example.com',email_verified:true}).firestore();
+  bob=env.authenticatedContext('bob',{firebase:{sign_in_provider:'password'},email:'bob@example.com',email_verified:true}).firestore();
   anon=env.unauthenticatedContext().firestore();
   admin=env.authenticatedContext('admin',eligible).firestore();
   wrong=env.authenticatedContext('wrong',{...eligible,email:'other@example.com'}).firestore();
@@ -62,7 +62,8 @@ test('customer can get/query only own orders; legacy admin only; phone query den
   await assertFails(getDoc(order(alice,legacyId)));
   await assertFails(getDoc(order(wrong,legacyId)));
   await assertSucceeds(getDoc(order(admin,legacyId)));
-  await assertSucceeds(getDocs(query(collection(alice,'orders'),where('userId','==','alice'))));
+  await assertFails(getDocs(query(collection(alice,'orders'),where('userId','==','alice'))));
+  await assertSucceeds(getDocs(query(collection(alice,'orders'),where('userId','==','alice'),where('store','==','retail'))));
   await assertFails(getDocs(query(collection(alice,'orders'),where('userId','==','bob'))));
   await assertFails(getDocs(query(collection(alice,'orders'),where('phone','==','9999999999'))));
   await assertFails(getDocs(collection(alice,'orders')));
@@ -103,8 +104,8 @@ test('customers cannot overwrite/delete; admin can change status only',async()=>
 test('wholesale catalogue and order creation require approved verified UID and exact email',async()=>{
  const privateCatalog=db=>doc(db,'navya_medico','wholesale_catalog');
  const approval=db=>doc(db,'wholesale_access','bob');
- const wrongEmail=env.authenticatedContext('bob',{email:'changed@example.com',email_verified:true}).firestore();
- const unverifiedDealer=env.authenticatedContext('bob',{email:'bob@example.com',email_verified:false}).firestore();
+ const wrongEmail=env.authenticatedContext('bob',{firebase:{sign_in_provider:'password'},email:'changed@example.com',email_verified:true}).firestore();
+ const unverifiedDealer=env.authenticatedContext('bob',{firebase:{sign_in_provider:'password'},email:'bob@example.com',email_verified:false}).firestore();
  for(const db of [anon,alice,wrongEmail,unverifiedDealer])await assertFails(getDoc(privateCatalog(db)));
  await assertSucceeds(getDoc(privateCatalog(bob)));await assertSucceeds(getDoc(privateCatalog(admin)));
  await assertFails(getDoc(approval(alice)));await assertSucceeds(getDoc(approval(bob)));
@@ -121,6 +122,41 @@ test('wholesale catalogue and order creation require approved verified UID and e
  await assertSucceeds(setDoc(order(bob,fiveId),{...bulk('bob'),id:fiveId,items:Array.from({length:5},(_,i)=>({productId:'p'+i,name:'Sample',pack:'10',price:500,qty:1})),total:2500}));
  await assertSucceeds(deleteDoc(approval(admin)));
  await assertFails(getDoc(privateCatalog(bob)));
+ await assertFails(getDoc(order(bob,id)));
+ await assertFails(getDocs(query(collection(bob,'orders'),where('userId','==','bob'),where('store','==','wholesale'))));
  const revokedId='NM72345678901234567890';
  await assertFails(setDoc(order(bob,revokedId),{...bulk('bob'),id:revokedId}));
+});
+
+test('verified enquiries are private, immutable and grant no access until shop review',async()=>{
+ const applicant=env.authenticatedContext('applicant',{email:'buyer@example.org',email_verified:true,firebase:{sign_in_provider:'password'}}).firestore();
+ const ask=db=>doc(db,'wholesale_enquiries','applicant'),access=db=>doc(db,'wholesale_access','applicant');
+ const info={email:'buyer@example.org',business:'Example shop',town:'Kanti',phone:'9999999999',createdAt:serverTimestamp()};
+ const grant={email:info.email,approved:true,decision:'approved',reviewedAt:serverTimestamp()};
+ for(const actor of [anon,alice,unverified])await assertFails(setDoc(ask(actor),info));
+ for(const data of [{...info,approved:true},{...info,email:'x@example.org'},{...info,phone:'hi'},{...info,createdAt:0}])await assertFails(setDoc(ask(applicant),data));
+ await assertSucceeds(setDoc(ask(applicant),info));
+ await assertSucceeds(getDoc(ask(applicant)));await assertSucceeds(getDocs(collection(admin,'wholesale_enquiries')));
+ await assertFails(getDoc(ask(alice)));await assertFails(getDocs(collection(applicant,'wholesale_enquiries')));
+ await assertFails(setDoc(ask(applicant),info));await assertFails(deleteDoc(ask(applicant)));
+ await assertFails(setDoc(access(applicant),grant));
+ await assertFails(setDoc(access(admin),{...grant,decision:'revoked'}));
+ const rates=db=>doc(db,'navya_medico','wholesale_catalog');
+ await assertFails(getDoc(rates(applicant)));await assertSucceeds(setDoc(access(admin),grant));
+ await assertSucceeds(getDoc(rates(applicant)));
+ const google=env.authenticatedContext('applicant',{email:info.email,email_verified:true,firebase:{sign_in_provider:'google.com'}}).firestore();
+ await assertSucceeds(getDoc(catalog(google)));await assertFails(getDoc(rates(google)));
+ const id='NM00000000000000000041';
+ await assertSucceeds(setDoc(order(applicant,id),retail('applicant',id,{store:'wholesale',items:[{productId:'p1',name:'Sample',pack:'Strip',qty:200,price:10}],total:2000})));
+ await assertSucceeds(getDocs(query(collection(applicant,'orders'),where('userId','==','applicant'),where('store','==','wholesale'))));
+ await assertFails(getDoc(order(google,id)));
+ await assertSucceeds(setDoc(access(admin),{...grant,decision:'revoked',approved:false}));
+ await assertFails(getDoc(rates(applicant)));await assertFails(getDoc(order(applicant,id)));
+});
+test('retail line limit stays 50 and fractional rupee orders must add up',async()=>{
+ const id='NM00000000000000000042',line={productId:'c',name:'Medicines',pack:'Strip',qty:50,price:10.23};
+ const request=retail('alice',id,{items:[line],total:511.5});
+ await assertFails(setDoc(order(alice,id),{...request,items:[{...line,qty:200}],total:2046}));
+ await assertFails(setDoc(order(alice,id),{...request,total:511.52}));
+ await assertSucceeds(setDoc(order(alice,id),request));
 });

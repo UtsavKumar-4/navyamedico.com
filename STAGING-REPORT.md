@@ -1,4 +1,30 @@
-# Local browser staging — 19 December 2026
+# Website and wholesale tests · 20 December 2026
+
+The checks below apply to `feature/website-wholesale-access`. The older results further down describe the previous website, when retail users could still enter wholesale.
+
+| Check | Result |
+| --- | --- |
+| `npm test` | 26 passed |
+| `npm run test:rules` | 9 passed against the Firestore emulator |
+| `npm run test:shop` | 9 browser scenarios passed against the Auth and Firestore emulators |
+
+The browser suite used Chromium, the Firebase Web SDK 10.7.1 and demo users. External requests were blocked. For Google sign-in, an isolated local relay substituted for Google's external iframe library. The popup used Firebase's simulated Google provider and the resulting provider was checked. Real Google consent, email delivery, Chrome Safe Browsing, production data, payments and deployment were outside this test.
+
+1. An isolated admin session created the shared batch and kept the private price out of the retail document.
+2. Guest and pending applicants could not access the catalogue through a direct link.
+3. A retail buyer signed in on a 390 px viewport, searched by company and opened the enquiry form.
+4. Admin approved an enquiry. The buyer requested 200 packs at ₹10 against a ₹50 retail listing. Stock stayed at 300 until confirmation.
+5. Admin confirmed and then cancelled. Both views showed 100 packs and then 300 again.
+6. Declining a different enquiry left retail access intact.
+7. A reapproved buyer signed in by password, checked order history and signed out.
+8. Revocation removed wholesale access from the open page, blocked direct re-entry and allowed the operator to sign out separately.
+9. The emulated Google provider could access retail and could not unlock wholesale.
+
+The rules suite independently checks self-approval, changed email, verification, wrong provider, order ownership, revocation, quantity limits and a five-line wholesale order. All records were synthetic.
+
+---
+
+## Historical tests · 19 December 2026
 
 Tested the security branch with a real headless Chromium browser, Firebase Web SDK 10.7.1, local Auth and Firestore emulators using the demo project `demo-navya-stage`, and synthetic users/orders. The staging copies use only localhost emulator endpoints and local SDK libraries; outbound browser requests were blocked, production Firebase was never used. No deployment or live data changes.
 

@@ -22,7 +22,7 @@ function fixture() {
   for(const [,id] of html.matchAll(/\bid="([^"]+)"/g)) elements.set(id,element(id));
   const document = {getElementById:id=>elements.get(id)||null,querySelectorAll:()=>[],
     createElement:()=>element(''),body:{appendChild:e=>elements.set(e.id,e)}};
-  function ref(key) {return {
+  function ref(key) {return {key,
     doc:id=>ref(key+'/'+id),orderBy:()=>ref(key),
     onSnapshot(options,next,error){assert.equal(options.includeMetadataChanges,true);
       const sub={key,next,error,closed:false};listeners.push(sub);return ()=>{sub.closed=true};},
@@ -30,9 +30,14 @@ function fixture() {
   };}
   let observer;
   const auth = {currentUser:null,onIdTokenChanged(fn){observer=fn;},
-    signInWithEmailAndPassword:async()=>{},signOut:async()=>{await emit(null);}};
-  const context=vm.createContext({document,firebase:{initializeApp(){},auth:()=>auth,
-    firestore:()=>({collection:ref,runTransaction:async fn=>fn({get:async()=>({exists:true,data:()=>({updatedAt:1})}),set:(r,value)=>r.set(value)})})},console:{error(){}},setTimeout:()=>0,clearTimeout(){}});
+    setPersistence:async v=>{auth.persistence=v;},signInWithEmailAndPassword:async()=>{},signOut:async()=>{await emit(null);}};
+  const db={collection:ref,runTransaction:async fn=>fn({
+    get:async r=>{
+      const value=r.key==='orders/doc1'?{status:'Confirmed'}:r.key.startsWith('navya_medico/')?{value:[],updatedAt:1}:writes.findLast(x=>x.key===r.key)?.value;
+      return {exists:!!value,data:()=>value};
+    },set:(r,v)=>r.set(v),update:(r,v)=>r.update(v)})};
+  const firestore=()=>db;firestore.FieldValue={serverTimestamp:()=>({toMillis:()=>1})};
+  const context=vm.createContext({document,ShopStock:require('../shop-stock.js'),confirm:()=>true,firebase:{initializeApp(_,name){assert.equal(name,'navya-admin');return {auth:()=>auth,firestore}},auth:{Auth:{Persistence:{SESSION:'session'}}},firestore},console:{error(){}},setTimeout:()=>0,clearTimeout(){}});
   for(const [,script] of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) vm.runInContext(script,context);
   async function emit(u){auth.currentUser=u;await observer(u);}
   const el=id=>elements.get(id), click=id=>el(id).handlers.click(), submit=id=>el(id).handlers.submit({preventDefault(){}});
@@ -54,17 +59,20 @@ test('unauthorized and insufficient claims never attach Firestore listeners or w
 });
 test('verified claimed admin attaches once; ignores cached state; writes after server snapshots; logout clears and detaches',async()=>{
   const f=fixture(),u=user();await f.emit(u);
-  assert.equal(f.active().length,4);assert.equal(f.el('adminMain').style.display,'block');
-  await f.emit(u);assert.equal(f.listeners.length,4);
+  assert.equal(f.active().length,6);assert.equal(f.el('adminMain').style.display,'block');
+  await f.emit(u);assert.equal(f.listeners.length,6);
   const [catalog,wholesale,settings,orders]=f.active();
   settings.next(f.snapshot({upiId:'cached'},true));await f.click('saveUpiBtn');
   assert.equal(f.writes.length,0);assert.equal(f.el('upiIdInput').value,'');
+  wholesale.next(f.snapshot([]));
   catalog.next(f.snapshot([{id:'p1',name:'<img src=x>',mrp:10,stock:10}]));
   assert.match(f.el('medTableBody').innerHTML,/&lt;img src=x&gt;/);
   settings.next(f.snapshot({upiId:'existing'}));
-  orders.next(f.orderSnapshot([{id:'doc1',data:()=>({id:'fake',name:'<script>',status:'Placed',total:10,items:[]})}]));
+  orders.next(f.orderSnapshot([{id:'doc1',data:()=>({id:'fake',name:'<script>',address:'<img>',status:'Confirmed',total:10,items:[{name:'Sample',pack:'<b>',qty:1,price:10}]})}]));
   assert.match(f.el('ordersTableBody').innerHTML,/doc1/);
   assert.match(f.el('ordersTableBody').innerHTML,/&lt;script&gt;/);
+  assert.match(f.el('ordersTableBody').innerHTML,/&lt;img&gt;/);
+  assert.match(f.el('ordersTableBody').innerHTML,/&lt;b&gt;/);
   f.el('upiIdInput').value='merchant@upi';await f.click('saveUpiBtn');
   assert.equal(f.writes[0].key,'navya_medico/settings');
   f.el('medName').value='New';f.el('medMrp').value='20';await f.submit('medForm');
@@ -82,7 +90,7 @@ test('email verification and claim refresh',async()=>{
   const u=user({emailVerified:false,sendEmailVerification:async()=>{sent++},reload:async()=>{u.emailVerified=true},getIdToken:async force=>{assert.equal(force,true);refreshed++}});
   await f.emit(u);await f.click('sendVerificationBtn');assert.equal(sent,1);
   assert.equal(f.active().length,0);await f.click('refreshAccessBtn');assert.equal(refreshed,1);
-  assert.equal(f.active().length,4);
+  assert.equal(f.active().length,6);
 });
 test('revoked claim and Firestore errors clear access',async()=>{
   const f=fixture(),u=user();await f.emit(u);
@@ -100,7 +108,7 @@ test('pending token result after logout cannot reopen dashboard',async()=>{
 
 test('admin cached snapshot revokes write readiness and invalid stock is rejected',async()=>{
  const f=fixture();await f.emit(user());
- const [catalog,wholesale,settings]=f.active();
+ const [catalog,wholesale,settings,orders]=f.active();wholesale.next(f.snapshot([]));orders.next(f.orderSnapshot([]));
  settings.next(f.snapshot({upiId:'store@upi'}));
  settings.next(f.snapshot({upiId:'store@upi'},true));
  await f.click('saveUpiBtn');assert.equal(f.writes.length,0);
@@ -108,7 +116,7 @@ test('admin cached snapshot revokes write readiness and invalid stock is rejecte
  await f.submit('medForm');assert.equal(f.writes.length,0);
 });
 test('admin rejects concurrent shared document changes',async()=>{
- const f=fixture();await f.emit(user());const [catalog]=f.active();
+ const f=fixture();await f.emit(user());const [catalog,wholesale,settings,orders]=f.active();wholesale.next(f.snapshot([]));orders.next(f.orderSnapshot([]));
  catalog.next({exists:true,metadata:{fromCache:false},data:()=>({value:[],updatedAt:2})});
  f.el('medName').value='Sample';f.el('medMrp').value='500';await f.submit('medForm');
  assert.equal(f.writes.length,0);
@@ -116,11 +124,21 @@ test('admin rejects concurrent shared document changes',async()=>{
 
 test('admin can approve and revoke dealer, and separate wholesale catalogue writes',async()=>{
  const f=fixture();await f.emit(user());const wholesale=f.active().find(x=>x.key.endsWith('/wholesale_catalog'));
+ const [cat,,settings,orders,requests,decisions]=f.active();
+ cat.next(f.snapshot([]));orders.next(f.orderSnapshot([]));requests.next(f.orderSnapshot([]));decisions.next(f.orderSnapshot([]));
  wholesale.next(f.snapshot([]));f.el('catalogMode').handlers.change({target:{value:'wholesale_catalog'}});
  f.el('medName').value='Wholesale product';f.el('medMrp').value='500';await f.submit('medForm');
  assert.equal(f.writes[0].key,'navya_medico/wholesale_catalog');
  f.el('dealerUid').value='dealer123';f.el('dealerEmail').value='dealer@example.com';await f.click('approveDealerBtn');
  assert.equal(f.writes[1].key,'wholesale_access/dealer123');assert.equal(f.writes[1].value.approved,true);
- await f.click('revokeDealerBtn');assert.equal(f.writes[2].deleted,true);
+ decisions.next(f.orderSnapshot([{id:'dealer123',data:()=>f.writes[1].value}]));f.el('dealerUid').value='dealer123';
+ await f.click('revokeDealerBtn');assert.equal(f.writes[2].value.approved,false);assert.equal(f.writes[2].value.decision,'revoked');
  await f.emit(null);await f.click('approveDealerBtn');assert.equal(f.writes.length,3);
+});
+
+test('admin sign-in uses a separate session and clears the password field',async()=>{
+ const f=fixture();await f.emit(null);
+ f.el('adminEmail').value=EMAIL;f.el('passInput').value='example';
+ await f.submit('adminLoginForm');
+ assert.equal(f.auth.persistence,'session');assert.equal(f.el('passInput').value,'');
 });

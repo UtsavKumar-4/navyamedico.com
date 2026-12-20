@@ -1,21 +1,38 @@
-# Approved-only wholesale access
+# NAVYA MEDICO website · wholesale access
 
-Branch based on security/full-site-audit. No live deployment.
+This branch is for review. It does not change production rules, modify production records, import Marg data, generate bills or verify payments.
 
-## Dealer workflow
-1. Home, retail and dashboard wholesale links open wholesale-access.html. A new buyer enquires by WhatsApp or phone, providing business and applicable licence information directly to the shop. The web page has no public wholesale signup; it does not collect licence documents.
-2. After manual approval, in Firebase Console > Authentication > Users, create the account with the buyer's exact email and a unique random temporary password, or identify an existing verified buyer account with the correct UID. Do not email/share a permanent password; send a password reset email so the buyer can set their own password. The buyer can also use Set / reset password on the access page. They must verify their email before access.
-3. In Admin > Medicines & stock > Wholesale customer approval, enter the exact Firebase Authentication UID and the email shown in Authentication, and click Approve account. This is a Firestore access record, not account creation. Only the verified claimed admin can approve/revoke. Revoke access by entering the UID and selecting Revoke access.
-4. Customer opens wholesale-access.html and signs in with the approved email/password. The access page checks email verification and server approval. A direct URL to wholesale.html checks the same approval before loading catalogue listeners. Cached approvals are rejected; server revocation clears session, cart and listeners.
-5. Existing retail account registration and Google login remain unchanged. A public retail signup does not grant wholesale permission.
+## How to approve a buyer
 
-## Catalogue and cutover
-- Admin > Medicines & stock > Catalogue selector: Retail catalogue (navya_medico/catalog), Private wholesale catalogue (navya_medico/wholesale_catalog). Both use the existing medicine form and separate transactional saves. The wholesale catalogue starts empty; manually add private rates and stock. Do not put wholesale prices into the retail document, or commit private prices into public HTML/Git. No production data was copied or modified.
-- Retail and wholesale inventory are separate allocations, not a shared real-time inventory system. Maintain them carefully; staff still verifies actual stock and prices before confirmation. No automatic stock deduction or payment verification introduced.
-- Firestore rules gate private catalogue reads and new wholesale orders by current approved UID and verified matching email. No customer can approve their own account. Admin may read/edit the private catalogue directly. Existing orders remain readable by their original owners including past wholesale orders; revocation does not erase prices a buyer already received. Prior publicly shared rates cannot be retroactively hidden.
-- Deploy only after reviewing existing retail catalogue for private rates and legacy data, populating private catalogue, and scheduling the coordinated client/rules cutover with approval. Because Firestore rules and UI are separate deployment surfaces, publish compatible rules no later than the client. Test with isolated test accounts first; production account creation, rule publication, merge and deployment were not performed.
+1. **New enquiry.** Home, Dashboard and Retail link to `wholesale-access.html`. A business can contact the shop by phone or WhatsApp without an account. An existing customer can sign in, verify the email and submit the business name, town and phone directly on the site. The form saves one private request per Firebase UID. There is no public dealer registration.
+2. **Review.** Check the business, contact person and applicable licence independently. Keep passwords, OTPs, patient details and document photos out of enquiries. In **Admin → Wholesale requests**, search the business and choose **Approve** or **Decline**. A verified email or a submitted form alone gives no wholesale permission.
+3. **Phone and WhatsApp.** Enquiries outside the website do not appear automatically in Admin. After review, locate the buyer in Firebase Authentication. If necessary, create an email/password account with a unique random initial password. Have the buyer use the reset email to set a private password. Under **Review a phone or WhatsApp enquiry**, enter the exact Authentication UID and email. The approval button saves a decision and does not create a Firebase user or send a message.
+4. **Buyer login.** The approved email acts as the ID. A buyer who signed in with Google can choose **Switch account → Approved login → Set or reset password by email**, then sign in by password with the same verified identity. For a pending session, select **Check status** after approval. New or changed identities need a fresh review. If the email of an existing UID changes, revoke its access and reconcile both records under trusted administration before reissuing access.
+5. **Revoke.** Choose **Revoke access** on the account. A connected buyer loses catalogue access and sees the enquiry page. Firestore also blocks the buyer's wholesale orders and history. Reapproval is a separate, confirmed action. Previous copies or screenshots cannot be recalled.
 
-## Test results
-21 JavaScript VM tests passed, including approved, denied, cached, revoked, separate catalogue, signup unavailable and admin tests.
-7 Firestore emulator tests passed (demo project) including approved five-line wholesale order, wrong UID/email, missing verification, direct API order denial, revocation and customer inability to self-approve.
-Real Chromium smoke test could not start because browser binary was missing in execution environment; live Firebase and real customer accounts not tested.
+## Rates and stock
+
+In **Admin → Medicines & stock → Retail catalogue**, enter the retail MRP, discount and available packs. Tick **Also sell this batch wholesale with shared stock** and set **Private wholesale price per pack**. For a ₹50 retail sale and a ₹10 wholesale sale, set MRP ₹50, discount 0 and private rate ₹10. The example is for testing. The branch contains no live prices.
+
+| Record | Who can read | Purpose |
+| --- | --- | --- |
+| `navya_medico/catalog` | Signed-in customers and admin | Retail product details and stock |
+| `navya_medico/wholesale_catalog` | Approved password-authenticated buyers and admin | Wholesale listings, private rates and stock |
+| `wholesale_enquiries/{uid}` | Corresponding customer and admin | One immutable customer submission with verified email and server timestamp |
+| `wholesale_access/{uid}` | Corresponding customer and admin | Decision, approved email, review time and permission |
+| `orders/{orderId}` | Owner for the relevant store and admin | Requests, fulfilment status and stock allocation flag |
+
+The website saves both versions of a linked batch in one Firestore transaction. Wholesale rates are stored in paise only in the private listing. Edit shared products from Retail. Unticking the box removes the linked wholesale listing on save. Existing independent listings keep separate inventory. Reconcile old records before linking them to avoid double-counting.
+
+- **Placed** records an order request. No packs are reserved. Check the buyer, current rates, stock, prescriptions and payment independently.
+- **Confirmed** checks the latest batch, available quantity, expiry when supplied, rates and total in the admin application. A wholesale confirmation also checks current approval. A transaction deducts the units from both views of a shared batch.
+- **Cancelled** restores the units once if the order has an active allocation. Previously confirmed orders without that flag require manual reconciliation. Delivered and cancelled orders are final in the panel.
+- Retail minimum is ₹500 with at most 50 packs per line. Wholesale minimum is ₹2,000 with at most 1,000 per line. Both accept up to five product lines. For example, 200 packs at ₹10 meet the wholesale minimum.
+
+## Verification and release
+
+Use a clean install with Node.js, Java and Chromium for Playwright. Run `npm install`, `npx playwright install chromium`, `npm test`, `npm run test:rules` and `npm run test:shop`. Set `CHROMIUM_PATH` to use an existing Chromium binary. The browser test uses the locally installed Firebase Web SDK, demo projects and synthetic identities. It blocks public requests and substitutes the external Google iframe transport for the local Auth emulator. Production OAuth consent and real email delivery are outside this test.
+
+Before a release, audit the live retail catalogue for private rates, back up the data and rules, confirm the verified admin claim and review access for existing dealers. Check the production host and the earlier Chrome warning separately. Use staging to check actual authorized domains, OAuth, verification and reset emails. After owner approval only, coordinate the matching Firestore rules and website, including `shop-stock.js`. Keep restrictive access during rollout and rollback. Never use an older open policy as a fallback.
+
+Customer-submitted prices and payment fields are untrusted. The admin client performs the confirmation checks. A privileged actor with direct write access could bypass client logic. A trusted server is needed for unattended fulfilment or payment reconciliation. Each catalogue remains one Firestore document, so watch document size and concurrent edits as inventory grows.

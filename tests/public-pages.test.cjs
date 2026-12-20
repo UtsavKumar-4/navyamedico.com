@@ -4,7 +4,7 @@ const fs=require('node:fs');
 const vm=require('node:vm');
 function fixture(file){
  const html=fs.readFileSync(file,'utf8'), nodes=new Map(), redirects=[];
- const el=id=>{if(!nodes.has(id))nodes.set(id,{value:'',textContent:'',innerHTML:'',disabled:false,hidden:false,classList:{toggle(){}},handlers:{},addEventListener(k,fn){this.handlers[k]=fn},checkValidity(){return true}});return nodes.get(id)};
+ const el=id=>{if(!nodes.has(id))nodes.set(id,{value:'',textContent:'',innerHTML:'',disabled:false,hidden:false,classList:{toggle(){}},handlers:{},setAttribute(){},addEventListener(k,fn){this.handlers[k]=fn},checkValidity(){return true}});return nodes.get(id)};
  let observer, response={exists:false,metadata:{fromCache:false}};
  const auth={onAuthStateChanged(fn){observer=fn},signInWithEmailAndPassword:async()=>{},createUserWithEmailAndPassword:async()=>{},signInWithPopup:async()=>{},sendPasswordResetEmail:async()=>{}};
  const authFactory=()=>auth;authFactory.GoogleAuthProvider=function(){};
@@ -31,7 +31,7 @@ test('dashboard gates account and clears identity on logout',()=>{
 });
 
 test('wholesale access page has no signup; only approved verified account redirects',async()=>{
- const f=fixture('wholesale-access.html'),u={uid:'dealer',email:'dealer@example.com',emailVerified:true};
+ const f=fixture('wholesale-access.html'),u={uid:'dealer',email:'dealer@example.com',emailVerified:true,getIdTokenResult:async()=>({signInProvider:'password',claims:{email:'dealer@example.com',email_verified:true}})};
  await f.emit(null);assert.equal(f.el('dealerLogin').hidden,false);
  await f.emit({...u,emailVerified:false});assert.match(f.el('message').textContent,/Verify your email/);
  await f.emit(u);assert.match(f.el('message').textContent,/not approved/);

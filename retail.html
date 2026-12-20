@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<meta name="referrer" content="no-referrer">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Navya Medico — Wholesale &amp; Retail Chemist</title>
@@ -484,7 +485,12 @@
 
   /* ---------- responsive ---------- */
   @media (max-width:860px){
-    .search-wrap{display:none;}
+    #order{scroll-margin-top:210px}
+    .topbar-inner{flex-wrap:wrap;justify-content:space-between;gap:10px 14px}
+    .search-wrap{order:3;flex:1 0 100%;max-width:none;}
+    .search-wrap input{min-width:0;font-size:16px;}
+    .p-actions{flex-wrap:wrap;}
+    .product-card{min-width:0;overflow-wrap:anywhere}
     .menu-toggle{display:block;}
     .promo-banner{grid-template-columns:1fr;padding:32px 26px;text-align:center;}
     .promo-text p{margin-left:auto;margin-right:auto;}
@@ -508,9 +514,18 @@
   }
 
   @media (max-width:700px){
-    .topbar-inner{flex-wrap:wrap;gap:8px;}
-    .topbar-actions{width:100%;justify-content:space-between;flex-wrap:wrap;gap:8px;}
-    .topbar-actions .track-trigger,.topbar-actions .login-trigger{display:inline-flex;align-items:center;min-height:40px;}
+    .topbar-inner{display:grid;grid-template-columns:1fr auto auto;gap:5px 10px;padding:10px 14px;}
+    .topbar-actions{display:contents;}
+    .topbar-actions .call-btn{padding:8px 10px;grid-row:1;grid-column:2}
+    .cart-fab-mini{grid-row:1;grid-column:3}
+    .search-wrap{grid-column:1/-1;}
+    .topbar-actions .wholesale-switch,.topbar-actions .track-trigger,.topbar-actions .login-trigger{display:inline-flex;align-items:center;min-height:34px;font-size:12px;}
+    .topbar-actions .wholesale-switch{white-space:normal;}
+    .topbar-actions .track-trigger{background:transparent;border:none;cursor:pointer;}
+    .product-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .product-card .p-body{padding:10px;}
+    .p-actions .add-btn{flex-grow:1;}
+    .cat-strip-inner{padding:6px 12px;}
   }
   @media (prefers-reduced-motion: reduce){
     *{transition:none !important;}
@@ -534,6 +549,7 @@
   const nmDb = firebase.firestore();
   const auth = firebase.auth();
 </script>
+<script src="shop-stock.js"></script>
 </head>
 <body style="visibility:hidden;">
 
@@ -548,7 +564,7 @@
         </div>
       </a>
       <div class="search-wrap">
-        <input type="text" id="siteSearch" placeholder="Search medicines, brands and more">
+        <input type="text" id="siteSearch" aria-label="Search medicines" enterkeyhint="search" placeholder="Medicine, company or pack">
         <button class="search-btn" id="siteSearchBtn" aria-label="Search">🔍</button>
       </div>
       <div class="topbar-actions">
@@ -568,6 +584,7 @@
       <a href="#order" class="cat-pill" data-filter="ayurvedic">Ayurvedic</a>
       <a href="#order" class="cat-pill" data-filter="surgical">Surgical</a>
       <a href="#order" class="cat-pill" data-filter="baby">Baby Care</a>
+      <a href="wholesale-access.html" class="cat-pill">Wholesale enquiry</a>
       <a href="#about" class="cat-pill">About</a>
       <a href="#hours" class="cat-pill">Store &amp; Hours</a>
       <a href="#contact" class="cat-pill">Contact</a>
@@ -597,7 +614,7 @@
           <div class="capsule"></div><div class="capsule"></div><div class="capsule"></div><div class="capsule"></div>
           <div class="capsule"></div><div class="capsule"></div><div class="capsule"></div><div class="capsule"></div>
         </div>
-        <div class="strip-foot">Dispensed today: <b>184 orders</b> across retail &amp; wholesale counters.</div>
+        <div class="strip-foot">Our team checks prices, availability and prescriptions before confirmation.</div>
       </div>
     </div>
   </div>
@@ -642,6 +659,7 @@
       <div class="cart-empty" id="catalogLoading">Loading medicines…</div>
     </div>
 
+    <p id="noMatches" hidden role="status" class="cart-empty">No matching medicines. Try a different category or search.</p>
     <div class="order-note">Prices shown include any discount set by the shop. "Rx required" items need a prescription photo on WhatsApp before dispatch.</div>
   </div>
 </section>
@@ -769,8 +787,8 @@
     <div class="stat-grid">
       <div class="stat"><div class="num">100%</div><div class="label">Genuine, licensed stock</div></div>
       <div class="stat"><div class="num">7</div><div class="label">Days a week open</div></div>
-      <div class="stat"><div class="num">500+</div><div class="label">Medicines &amp; products stocked</div></div>
-      <div class="stat"><div class="num">24hr</div><div class="label">Turnaround on bulk orders</div></div>
+      <div class="stat"><div class="num">Stock</div><div class="label">Checked before confirmation</div></div>
+      <div class="stat"><div class="num">Pickup</div><div class="label">Arrange with the shop</div></div>
     </div>
   </div>
 </section>
@@ -867,18 +885,17 @@
     document.getElementById('placeOrderBtn').disabled = !canCheckout() || placingOrder;
   }
 
-  function finalPrice(p){
-    const disc = Number(p.discount) || 0;
-    return Math.round(Number(p.mrp) * (1 - disc / 100));
-  }
-
+  const finalPrice=ShopStock.price;
+  const channel='retail';
+  const perLine=channel==='retail'?50:1000;
+  const addPrice=(sum,it)=>(Math.round(sum*100)+Math.round(it.price*100)*it.qty)/100;
   function isAvailable(p, qty = 1){
-    if(!p || !Number.isInteger(qty) || qty < 1 || qty > 50 ||
+    if(!p || !Number.isInteger(qty) || qty < 1 || qty > perLine || !Number.isFinite(finalPrice(p)) || finalPrice(p)<=0 || finalPrice(p)>p.mrp ||
        !Number.isInteger(p.stock) || p.stock < qty ||
        typeof p.mrp !== 'number' || !Number.isFinite(p.mrp) || p.mrp <= 0 || p.mrp > 10000000 ||
        (p.discount != null && (typeof p.discount !== 'number' || !Number.isFinite(p.discount) || p.discount < 0 || p.discount > 100))) return false;
     if(p.expiry){
-      const now = new Date(), month = now.getFullYear() + '-' + String(now.getMonth()+1).padStart(2,'0');
+      const month = new Date(Date.now()+19800000).toISOString().slice(0,7);
       if(typeof p.expiry !== 'string' || !/^\d{4}-(0[1-9]|1[0-2])$/.test(p.expiry) || p.expiry < month) return false;
     }
     return true;
@@ -890,12 +907,13 @@
 
   function renderProducts(){
     if(catalog.length === 0){
+      document.getElementById('noMatches').hidden=true;
       productGrid.innerHTML = '<div class="cart-empty">No medicines available yet. Please try again later.</div>';
       return;
     }
     productGrid.innerHTML = catalog.map(p => {
       const price = finalPrice(p);
-      const mrpHtml = (p.discount > 0) ? `<span class="p-mrp">₹${escapeHtml(p.mrp)}</span>` : '';
+      const mrpHtml = (price < p.mrp) ? `<span class="p-mrp">₹${escapeHtml(p.mrp)}</span>` : '';
       const saveHtml = (p.discount > 0) ? `<span class="p-save">${escapeHtml(p.discount)}% off</span>` : '';
       const ribbonHtml = (p.discount > 0) ? `<span class="p-save-ribbon">${escapeHtml(p.discount)}% OFF</span>` : '';
       const rxHtml = (p.rx || p.category === 'prescription') ? `<span class="p-rx">Rx required</span>` : '';
@@ -910,7 +928,7 @@
             <div class="qty-stepper"><button class="qty-dec">−</button><span class="qty-val">1</span><button class="qty-inc">+</button></div>
             <button class="add-btn">Add</button>
           </div>`;
-      return `<div class="product-card" data-category="${escapeHtml(p.category)}" data-id="${escapeHtml(p.id)}" data-name="${escapeHtml(p.name)}" data-pack="${escapeHtml(p.pack)}" data-price="${price}">
+      return `<div class="product-card" data-category="${escapeHtml(p.category)}" data-id="${escapeHtml(p.id)}" data-name="${escapeHtml(p.name)}" data-company="${escapeHtml(p.company)}" data-pack="${escapeHtml(p.pack)}" data-price="${price}">
         <div class="p-image">${emoji}${ribbonHtml}</div>
         <div class="p-body">
           <span class="p-cat">${escapeHtml(catLabel)}</span>
@@ -962,11 +980,14 @@
 
   function applyProductFilters(){
     const query = (siteSearch.value || '').trim().toLowerCase();
+    let found=0;
     document.querySelectorAll('#productGrid .product-card').forEach(card => {
       const matchesCategory = (currentCategoryFilter === 'all' || card.dataset.category === currentCategoryFilter);
-      const matchesSearch = !query || card.dataset.name.toLowerCase().includes(query);
+      const matchesSearch = !query || [card.dataset.name,card.dataset.pack,card.dataset.company].join(' ').toLowerCase().includes(query);
       card.style.display = (matchesCategory && matchesSearch) ? '' : 'none';
+      if(matchesCategory&&matchesSearch)found++;
     });
+    document.getElementById('noMatches').hidden=!!found||!catalog.length;
   }
 
   function setActiveFilter(filter){
@@ -996,6 +1017,9 @@
   });
 
   siteSearch.addEventListener('input', applyProductFilters);
+  siteSearch.addEventListener('keydown',e=>{
+    if(e.key==='Enter'){e.preventDefault();siteSearch.blur();document.getElementById('siteSearchBtn').click();}
+  });
   document.getElementById('siteSearchBtn').addEventListener('click', () => {
     document.getElementById('order').scrollIntoView({ behavior: 'smooth', block: 'start' });
     applyProductFilters();
@@ -1027,13 +1051,13 @@
   cartOverlay.addEventListener('click', closeCart);
 
   function cartTotal(){
-    return Object.values(cart).reduce((sum, it) => sum + it.price * it.qty, 0);
+    return Object.values(cart).reduce(addPrice,0);
   }
 
   function cartMatchesCatalogue(items){
     return items.length > 0 && items.length <= 5 && items.every(it => {
       const p = catalog.find(m=>m.id===it.id);
-      return isAvailable(p, it.qty) && it.name === p.name && it.pack === p.pack && Number.isInteger(it.price) && it.price === finalPrice(p);
+      return isAvailable(p, it.qty) && it.name === p.name && it.pack === p.pack && Number.isFinite(it.price) && it.price === finalPrice(p);
     });
   }
 
@@ -1108,7 +1132,7 @@
     resetCheckoutView();
     let total = 0;
     const rows = items.map(it => {
-      total += it.price * it.qty;
+      total = addPrice(total,it);
       return `<div class="cart-item" data-id="${escapeHtml(it.id)}">
         <div class="ci-info">
           <div class="ci-name">${escapeHtml(it.name)}</div>
@@ -1118,7 +1142,7 @@
           </div>
         </div>
         <div class="ci-right">
-          <span class="mono" style="font-size:13px;color:var(--pine);font-weight:600;">₹${it.price * it.qty}</span>
+          <span class="mono" style="font-size:13px;color:var(--pine);font-weight:600;">₹${addPrice(0,it)}</span>
           <button class="ci-remove" title="Remove item" aria-label="Remove item">✕</button>
         </div>
       </div>`;
@@ -1154,7 +1178,7 @@
     let qty = parseInt(qtyEl.textContent, 10);
 
     if(e.target.classList.contains('qty-inc')){
-      qtyEl.textContent = Math.min(qty + 1, 50);
+      qtyEl.textContent = Math.min(qty + 1, perLine);
     } else if(e.target.classList.contains('qty-dec')){
       qtyEl.textContent = Math.max(qty - 1, 1);
     } else if(e.target.classList.contains('add-btn')){
@@ -1169,7 +1193,7 @@
         return;
       }
       if(cart[id]){
-        cart[id].qty = Math.min(cart[id].qty + qty, 50);
+        cart[id].qty = Math.min(cart[id].qty + qty, perLine);
       } else {
         cart[id] = { id, name, pack, price, qty };
       }
@@ -1228,7 +1252,7 @@
     }
     let total = 0;
     const orderItems = items.map(it => {
-      total += it.price * it.qty;
+      total = addPrice(total,it);
       return { productId: it.id, name: it.name, pack: it.pack, price: it.price, qty: it.qty };
     });
 
@@ -1353,7 +1377,7 @@
     try{
       const doc = await nmDb.collection('orders').doc(id.trim()).get({source:'server'});
       if(!isActive(user) || version !== trackVersion) return;
-      if(!doc.exists || doc.data().userId !== user.uid){
+      if(!doc.exists || doc.data().userId !== user.uid || doc.data().store!==channel){
         resultBox.innerHTML = 'No order found with this ID. Please check and try again.';
         return;
       }
@@ -1397,11 +1421,11 @@
     document.getElementById('accountView').style.display = 'block';
     document.getElementById('accountEmailDisplay').textContent = user.email || 'Customer';
     listEl.textContent = 'Loading your orders…';
-    myOrdersUnsub = nmDb.collection('orders').where('userId', '==', user.uid).onSnapshot(
+    myOrdersUnsub = nmDb.collection('orders').where('store','==',channel).where('userId', '==', user.uid).onSnapshot(
       {includeMetadataChanges:true}, snap => {
         if(!isActive(user) || version !== accountVersion) return;
         if((snap.metadata.fromCache || snap.metadata.hasPendingWrites)){ listEl.textContent = 'Waiting for a secure connection…'; return; }
-        const list = snap.docs.map(d => ({...d.data(),id:d.id})).filter(o=>o.userId === user.uid)
+        const list = snap.docs.map(d => ({...d.data(),id:d.id})).filter(o=>o.userId === user.uid && o.store===channel)
           .sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
         listEl.innerHTML = list.length ? list.map(o => {
           const itemsSummary = (Array.isArray(o.items) ? o.items : []).filter(it=>it && typeof it === 'object')
@@ -1446,6 +1470,8 @@
     resetCheckoutView(); renderProducts(); renderCart(); refreshCheckoutAccess();
     document.body.style.visibility = 'hidden';
   }
+  window.addEventListener?.('pagehide',cleanSession);
+  window.addEventListener?.('pageshow',event=>{if(event.persisted)location.reload();});
   let signingOut = false;
   document.getElementById('logoutBtn').addEventListener('click', async () => {
     signingOut = true;
@@ -1462,7 +1488,7 @@
     if(signingOut) return;
     if(user && isActive(user)) return;
     cleanSession();
-    if(!user){ location.replace('login.html'); return; }
+    if(!user){ location.replace('login.html?next=retail'); return; }
     sessionUser = user;
     loginOpenBtn.textContent = 'My account';
     prefillCheckoutFromAccount();

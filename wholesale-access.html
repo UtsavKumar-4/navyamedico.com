@@ -1,66 +1,183 @@
-<!DOCTYPE html>
-<html lang="en">
+<!doctype html>
+<html lang="en-IN">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Wholesale access — Navya Medico</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<meta http-equiv="Content-Security-Policy" content="base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Wholesale enquiries · Navya Medico</title>
 <style>
-:root{--pine:#16342A;--pine-light:#2B5940;--paper:#F6F5EF;--amber:#D98A2B;--ink:#1C1E1B;--ink-soft:#4A4D46;--foil-line:#C9D4C4;--white:#FFFDF9}
-*{box-sizing:border-box;margin:0;padding:0}body{min-height:100vh;background:var(--paper);font-family:Inter,sans-serif;color:var(--ink);display:grid;place-items:center;padding:24px}.auth-card{width:min(100%,430px);background:var(--white);border:1px solid var(--foil-line);border-radius:20px;padding:30px;box-shadow:0 20px 45px -30px rgba(22,52,42,.45)}.brand{display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:24px;text-decoration:none;color:inherit}.rx{width:42px;height:42px;border-radius:50%;background:var(--pine);color:#fff;display:grid;place-items:center;font-family:Fraunces,serif;font-weight:700;font-size:20px}.brand b{font-family:Fraunces,serif;font-size:22px;color:var(--pine);display:block}.brand small{color:var(--ink-soft)}h1{text-align:center;font-family:Fraunces,serif;color:var(--pine);font-size:29px;margin-bottom:6px}#subtitle{text-align:center;color:var(--ink-soft);font-size:13px;margin-bottom:22px}.tabs{display:grid;grid-template-columns:1fr 1fr;background:#eceee8;border-radius:10px;padding:4px;margin-bottom:18px}.tabs button{border:0;background:transparent;padding:10px;border-radius:7px;font-weight:600;cursor:pointer}.tabs button.active{background:#fff;color:var(--pine);box-shadow:0 1px 4px rgba(0,0,0,.08)}label{display:block;font-size:12px;font-weight:700;margin:12px 0 6px}input{width:100%;padding:13px;border:1px solid var(--foil-line);border-radius:10px;font:inherit;background:#fff}input:focus{outline:2px solid rgba(43,89,64,.22);border-color:var(--pine-light)}.primary,.google{width:100%;border:0;border-radius:10px;padding:13px;font:600 14px Inter,sans-serif;cursor:pointer;margin-top:18px}.primary{background:var(--pine);color:#fff}.primary:hover{background:var(--pine-light)}.divider{display:flex;align-items:center;gap:10px;color:#8a8c85;font-size:12px;margin:18px 0}.divider:before,.divider:after{content:"";height:1px;background:var(--foil-line);flex:1}.google{margin-top:0;background:#fff;border:1px solid var(--foil-line);color:#333}.google:hover{background:#fafafa}.google span{font-size:18px;margin-right:7px}.forgot{display:block;text-align:right;margin-top:10px;font-size:12px;color:var(--pine-light);cursor:pointer}.message{min-height:20px;text-align:center;font-size:12.5px;margin-top:14px}.error{color:#b54d1b}.success{color:#25734b}.switch{text-align:center;color:var(--ink-soft);font-size:12px;margin-top:18px}.hidden{display:none}.back{display:block;text-align:center;margin-top:20px;font-size:12px;color:var(--ink-soft);text-decoration:none}
+:root{--pine:#163d31;--paper:#f6f5ef;--line:#d8dfd6;--muted:#52665d;--white:#fffefa;--amber:#f3bf73;font:15px/1.55 Inter,"Segoe UI",sans-serif;color:#182f26;background:var(--paper)}
+*{box-sizing:border-box}body,h1,h2,p{margin:0}a{color:var(--pine);text-underline-offset:3px}
+header,footer,main{max-width:1080px;margin:auto;padding:24px 32px}
+header,footer,.brand,.actions,.links{display:flex;justify-content:space-between;align-items:center;gap:16px}
+header{border-bottom:1px solid var(--line)}.brand{gap:12px;text-decoration:none}
+.brand span{font:bold 24px Georgia;background:var(--pine);color:white;width:44px;height:44px;display:grid;place-items:center;border-radius:50%}
+.brand b{font:700 23px Georgia;display:block}.brand small{display:block;color:var(--muted);font-size:12px}
+.links{font-size:14px}.links a:last-child{font-weight:600}main{padding-block:clamp(28px,7vh,76px)}
+.box{display:grid;grid-template-columns:43% minmax(0,1fr);border:1px solid var(--line);border-radius:24px;overflow:hidden;background:var(--white);box-shadow:0 24px 60px -45px #19342758}
+aside,article{padding:clamp(24px,4vw,48px);min-width:0}aside{background:var(--pine);color:#fff;display:flex;flex-direction:column}
+.kicker{font-weight:650;text-transform:uppercase;font-size:11px;letter-spacing:.16em;color:var(--amber);margin-bottom:18px}
+h1,h2{font-family:Georgia,serif;line-height:1.1;letter-spacing:-.03em}h1{font-size:clamp(34px,4vw,50px)}
+h2{font-size:30px;color:var(--pine);margin:6px 0 12px}aside p{color:#d8e7dd;font-size:14px;margin-top:16px}
+ol{list-style:none;margin:30px 0;padding:0;display:grid;gap:21px;counter-reset:step}li{counter-increment:step;display:grid;grid-template-columns:36px 1fr;align-items:start;gap:10px}
+li:before{content:counter(step);display:grid;place-items:center;border:1px solid #739080;color:var(--amber);width:30px;height:30px;border-radius:50%;font-size:13px}
+li small{display:block;color:#d3e1d8;margin-top:3px;font-size:13px}aside address{margin-top:auto;font-style:normal;color:#d8e7dd;font-size:13px;border-top:1px solid #456756;padding-top:18px}
+aside a{color:white;font-weight:bold;text-decoration:none}.tabs{display:flex;background:#ecefe8;border-radius:13px;padding:4px;gap:4px;margin-bottom:28px}
+button,.btn,input{font:inherit;border:1px solid var(--line);border-radius:10px;padding:12px 15px;color:var(--pine);background:white;min-width:0}
+button,.btn{text-decoration:none;font-size:14px;font-weight:650;cursor:pointer;text-align:center}
+button:hover,.btn:hover{background:#e8f2eb}.tabs button{background:none;border:0;flex:1;padding-inline:5px}.tabs button[aria-pressed="true"]{background:white;box-shadow:0 1px 5px #1a3c3018}
+label{display:block;font-size:13px;font-weight:650;margin:14px 0 5px}input{width:100%}input:focus-visible,a:focus-visible,button:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+.primary{background:var(--pine);color:white;border-color:var(--pine)}.primary:hover{background:#265944}button:disabled{opacity:.55;cursor:wait}
+article p,footer{font-size:14px;color:var(--muted)}.actions{gap:10px;margin-top:18px;flex-wrap:wrap}.actions>*{flex:auto}
+form button{width:100%;margin-top:16px}.note,#message{font-size:13px;overflow-wrap:anywhere}.note{margin:13px 0;color:var(--muted)}
+#message{background:#eef3ea;border-radius:10px;padding:13px 15px;margin-top:20px}#message:empty{display:none}
+#dealerIdentity{font-weight:650;overflow-wrap:anywhere}footer{border-top:1px solid var(--line);font-size:12px;flex-wrap:wrap}.text{background:none;border:0;padding:8px 0;text-decoration:underline}
+#dealerActions{margin-top:18px;border-top:1px solid var(--line);padding-top:16px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+[hidden]{display:none!important}
+@media(max-width:730px){header,footer,main{padding:16px}.links{font-size:13px;gap:10px}.brand b{font-size:18px}.brand span{width:34px;height:34px}.brand small,.links a:first-child{display:none}.box{grid-template-columns:minmax(0,1fr);border-radius:18px}aside,article{padding:22px}.kicker{margin-bottom:7px}aside p{margin:8px 0 0}ol{display:flex;margin:14px 0 0;gap:8px;flex-wrap:wrap}li{font-size:12px;display:flex;align-items:center;gap:5px}li:before{width:19px;height:19px;font-size:11px}li small,aside address{display:none}h1{font-size:31px}h2{font-size:24px}.tabs{margin-bottom:20px}.grid{display:block}.actions{gap:8px}input{font-size:16px}}
 </style>
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script></head>
-<body><div class="auth-card">
-<a class="brand" href="index.html"><span class="rx">℞</span><span><b>Navya Medico</b><small>Approved wholesale buyers</small></span></a>
-<h1>Wholesale access</h1><p id="subtitle">For approved pharmacies, clinics and bulk buyers only.</p>
-<section style="padding:15px;border:1px solid var(--foil-line);border-radius:12px;margin-bottom:18px">
-<b>New wholesale buyer?</b><p style="font-size:13px;margin:8px 0;line-height:1.6">Contact our shop with your business name, location and licence details where applicable. We will review your enquiry and provide access if approved.</p>
-<a href="https://wa.me/919199857464?text=Hello%20Navya%20Medico%2C%20I%20want%20to%20enquire%20about%20a%20wholesale%20account." style="color:var(--pine);font-weight:600">Enquire on WhatsApp</a><p style="margin-top:10px"><a href="tel:+919199857464" style="color:var(--pine)">Call +91 91998 57464</a></p>
-</section>
-<form id="dealerLogin" hidden>
-<label for="dealerEmail">Approved email / ID</label><input id="dealerEmail" type="email" autocomplete="username" required>
-<label for="dealerPassword">Password</label><input id="dealerPassword" type="password" autocomplete="current-password" required>
-<button class="primary" id="dealerSubmit" type="submit">Sign in</button>
-<button class="forgot" id="dealerReset" type="button">Set / reset password</button>
-</form>
-<div id="dealerActions" hidden>
-<p id="dealerIdentity" style="overflow-wrap:anywhere;font-size:13px"></p>
-<button class="primary" id="dealerVerify" type="button" hidden>Send verification email</button>
-<button class="primary" id="dealerRefresh" type="button">Check approval / verification</button>
-<button class="google" id="dealerSignOut" type="button">Sign out / switch account</button>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+</head>
+<body>
+<header><a class="brand" href="index.html"><span>℞</span><div><b>Navya Medico</b><small>Wholesale &amp; Retail Chemist</small></div></a>
+<nav class="links"><a href="dashboard.html">My account</a><a href="retail.html">Shop retail →</a></nav></header>
+<main><div class="box">
+<aside>
+<div class="kicker">Kanti · Muzaffarpur</div>
+<h1>Wholesale access</h1>
+<p>For pharmacies, clinics and nursing homes. Our team reviews each business before sharing prices or accepting bulk orders.</p>
+<ol>
+<li><div><b>Enquire</b><small>Tell us your business name and location.</small></div></li>
+<li><div><b>Shop review</b><small>We will contact you to check your details.</small></div></li>
+<li><div><b>Order</b><small>Use your approved email ID and password to view rates and buy.</small></div></li>
+</ol>
+<address>Questions about your application?<br><a href="tel:+919199857464">+91 91998 57464</a></address>
+</aside>
+<article>
+<div class="tabs" aria-label="Wholesale options">
+<button type="button" id="enquireTab" aria-pressed="true">New enquiry</button>
+<button type="button" id="signInTab" aria-pressed="false">Approved login</button></div>
+<section id="enquirePane">
+<h2>Request access</h2>
+<p id="guestIntro">Contact our shop directly. Include your business name, town and contact person. You can enquire without an account.</p>
+<div id="guestActions" class="actions">
+<a class="btn primary" href="https://wa.me/919199857464?text=Hello%20Navya%20Medico%2C%20I%20would%20like%20to%20enquire%20about%20wholesale%20access.%20Business%20name%3A%20%20Town%3A%20%20Contact%20person%3A%20" target="_blank" rel="noopener noreferrer">Enquire on WhatsApp ↗</a>
+<a class="btn" href="tel:+919199857464">Call the shop</a>
 </div>
-<div id="message" class="message" role="status" aria-live="polite">Checking account…</div>
-<a class="back" href="dashboard.html">← Customer dashboard</a><a class="back" href="index.html">Home</a>
-</div><script>
+<p class="note" id="accountOption" hidden>Already have a customer account? <a href="login.html?next=wholesale">Sign in to send an enquiry here</a>.</p>
+<form id="requestForm" hidden>
+<p>Send your details to the shop for review. Your account email will be included.</p>
+<label for="business">Business name</label><input id="business" required minlength="2" maxlength="100" autocomplete="organization">
+<div class="grid"><div><label for="town">Town or city</label><input id="town" maxlength="80" required autocomplete="address-level2"></div>
+<div><label for="phone">Contact number</label><input type="tel" id="phone" required maxlength="22" autocomplete="tel" placeholder="10-digit mobile number"></div></div>
+<button type="submit" id="sendRequest" class="primary">Send enquiry</button>
+</form>
+<p class="note">Keep passwords, OTPs, patient details and document photos out of enquiries.</p>
+</section>
+<section id="signInPane" hidden>
+<h2>Approved buyer login</h2>
+<p>Use the email ID approved by Navya Medico. A regular customer login alone does not unlock wholesale rates.</p>
+<form method="post" id="dealerLogin" hidden>
+<label for="dealerEmail">Approved email ID</label><input id="dealerEmail" type="email" autocomplete="username" required>
+<label for="dealerPassword">Password</label><input id="dealerPassword" type="password" autocomplete="current-password" required>
+<button class="primary" id="dealerSubmit" type="submit">Sign in to wholesale</button>
+<button class="text" id="dealerReset" type="button">Set or reset password by email</button>
+</form>
+</section>
+<div id="message" role="status" aria-live="polite">Checking account…</div>
+<div id="dealerActions" hidden>
+<p id="dealerIdentity"></p>
+<div class="actions">
+<button class="primary" id="dealerVerify" type="button" hidden>Send verification email</button>
+<button id="dealerRefresh" type="button">Check status</button>
+<button id="dealerSignOut" type="button">Switch account</button>
+</div>
+</div>
+<noscript>Enable JavaScript to sign in, or contact the shop by phone.</noscript>
+</article></div></main>
+<footer><span>Navya Medico · Janardan Complex, Behind PHC Hospital, Kanti</span><a href="index.html">Back to home</a></footer>
+<script>
 const firebaseConfig={apiKey:"AIzaSyCIU2hoNW-WgsiOsFQTOtUSwgHoeb2NqrM",authDomain:"navya-medico.firebaseapp.com",projectId:"navya-medico",storageBucket:"navya-medico.firebasestorage.app",messagingSenderId:"168152319649",appId:"1:168152319649:web:79d3c8283d7ef48f5f52e0",measurementId:"G-LCEM6V9G76"};
 firebase.initializeApp(firebaseConfig);
 const auth=firebase.auth(),db=firebase.firestore(),el=id=>document.getElementById(id);
-let generation=0,busy=false;
+let generation=0,busy=false,eligible=null;
 function message(s){el('message').textContent=s;}
-function lock(v){busy=v;for(const id of ['dealerSubmit','dealerReset','dealerVerify','dealerRefresh','dealerSignOut'])el(id).disabled=v;}
+function lock(v){
+ busy=v;
+ for(const id of ['dealerSubmit','dealerReset','dealerVerify','dealerRefresh','dealerSignOut','sendRequest'])el(id).disabled=v;
+}
+function tabs(login){
+ el('enquirePane').hidden=login;el('signInPane').hidden=!login;
+ el('signInTab').setAttribute('aria-pressed',String(login));el('enquireTab').setAttribute('aria-pressed',String(!login));
+ if(!login)el('dealerPassword').value='';
+}
+el('enquireTab').onclick=()=>tabs(false);el('signInTab').onclick=()=>tabs(true);
+function hideRequest(){
+ eligible=null;el('requestForm').hidden=true;
+ for(const id of ['business','town','phone'])el(id).value='';
+}
+function pending(s){return s.metadata.fromCache||s.metadata.hasPendingWrites;}
 async function check(user){
  const n=++generation;
+ hideRequest();
  el('dealerLogin').hidden=!!user;el('dealerActions').hidden=!user;el('dealerIdentity').textContent=user?.email||'';
  el('dealerVerify').hidden=!user||user.emailVerified;
- if(!user){message('Sign in using the account approved by our shop.');return;}
- if(!user.emailVerified){message('Verify your email, then select Check approval / verification.');return;}
+ el('accountOption').hidden=!!user;
+ el('guestIntro').hidden=el('guestActions').hidden=false;
+ if(!user){message('');return;}
+ if(!user.emailVerified||!user.email){message('Verify your email, then select Check status.');return;}
  message('Checking wholesale approval…');
- try {
-  const snap=await db.collection('wholesale_access').doc(user.uid).get({source:'server'});
+ try{
+  const [snap,request]=await Promise.all(['wholesale_access','wholesale_enquiries'].map(c=>db.collection(c).doc(user.uid).get({source:'server'})));
   if(n!==generation||auth.currentUser!==user)return;
-  if(snap.metadata.fromCache||snap.metadata.hasPendingWrites){message('Reconnect to check access.');return;}
-  if(snap.exists&&snap.data().approved===true&&snap.data().email===user.email){location.replace('wholesale.html');return;}
-  message('This account is not approved for wholesale. Send an enquiry to our shop.');
- } catch(err){if(n===generation)message('Unable to check approval. Try again.');}
+  if(pending(snap)||pending(request)){message('Reconnect to check access.');return;}
+  const a=snap.exists?snap.data():null;
+  if(a?.approved===true&&a.email===user.email){
+   const token=await user.getIdTokenResult();
+   if(n!==generation||auth.currentUser!==user)return;
+   if(token.signInProvider==='password'&&token.claims.email_verified===true&&token.claims.email===user.email){
+    location.replace('wholesale.html');return;
+   }
+   message('Approved. Switch account and sign in with your approved email and password. Use Set or reset password if needed.');return;
+  }
+  if(a||request.exists){
+   if((a||request.data()).email!==user.email){message('Your email has changed. Contact the shop for a new review.');return;}
+   if(a){message(a.decision==='declined'?'Enquiry declined. Contact the shop for details.':'Wholesale access is inactive. Contact the shop to request a review.');return;}
+   message('Enquiry received. Your account is awaiting shop approval. Select Check status after the shop contacts you.');return;
+  }
+  eligible=user;tabs(false);el('guestIntro').hidden=el('guestActions').hidden=true;
+  el('requestForm').hidden=false;
+  message('This account is not approved for wholesale yet. Send your enquiry to the shop.');
+ }catch{if(n===generation)message('Unable to check approval. Reconnect and check status again.');}
 }
+el('requestForm').addEventListener('submit',async event=>{
+ event.preventDefault();
+ const u=eligible;
+ if(busy||!u||auth.currentUser!==u||!u.emailVerified)return;
+ const business=el('business').value.trim(),town=el('town').value.trim();
+ const phone=el('phone').value.replace(/[ ()-]/g,'').replace(/^\+91/,'');
+ if(business.length<2||!town||!/^\d{10}$/.test(phone)){message('Enter a business name, town and 10-digit contact number.');return;}
+ const n=generation;lock(true);message('Sending enquiry…');
+ try{
+  const ref=db.collection('wholesale_enquiries').doc(u.uid);
+  await db.runTransaction(async tx=>{
+   const old=await tx.get(ref);
+   if(n!==generation||auth.currentUser!==u)throw Error();
+   if(!old.exists)tx.set(ref,{email:u.email,business,town,phone,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+  });
+  if(n===generation)await check(u);
+ }catch{if(n===generation)message('Could not confirm your enquiry. Select Check status before retrying.');}
+ finally{lock(false);}
+});
 el('dealerLogin').addEventListener('submit',async e=>{e.preventDefault();if(busy)return;lock(true);try{await auth.signInWithEmailAndPassword(el('dealerEmail').value.trim(),el('dealerPassword').value);}catch(e){message('Sign-in failed. Check your approved account or reset the password.');}finally{el('dealerPassword').value='';lock(false);}});
 el('dealerReset').onclick=async()=>{if(busy||!el('dealerEmail').checkValidity()||!el('dealerEmail').value.trim()){message('Enter your approved email first.');return;}lock(true);try{await auth.sendPasswordResetEmail(el('dealerEmail').value.trim());message('If this account exists, check its inbox for a password reset link.');}catch(e){message(e.code==='auth/user-not-found'?'If this account exists, check its inbox for a password reset link.':'Could not request a reset. Try again.');}finally{lock(false);}};
 el('dealerVerify').onclick=async()=>{if(busy||!auth.currentUser)return;lock(true);try{await auth.currentUser.sendEmailVerification();message('Check your inbox and verify your email.');}catch(e){message('Could not send verification email.');}finally{lock(false);}};
 el('dealerRefresh').onclick=async()=>{if(busy||!auth.currentUser)return;lock(true);try{const u=auth.currentUser;await u.reload();await u.getIdToken(true);if(auth.currentUser===u)await check(u);}catch(e){message('Could not refresh access.');}finally{lock(false);}};
-el('dealerSignOut').onclick=async()=>{if(busy)return;lock(true);++generation;try{await auth.signOut();}catch(e){message('Sign-out failed. Try again.');}finally{lock(false);}};
+el('dealerSignOut').onclick=async()=>{if(busy)return;lock(true);++generation;hideRequest();tabs(true);try{await auth.signOut();}catch(e){message('Sign-out failed. Try again.');}finally{lock(false);}};
 auth.onAuthStateChanged(check,()=>message('Authentication unavailable. Reload to try again.'));
-</script></body></html>
+
+</script>
+</body></html>

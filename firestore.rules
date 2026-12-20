@@ -13,22 +13,42 @@ service cloud.firestore {
     function wholesaleApproved() {
       return signedIn()
         && request.auth.token.get('email_verified', false) == true
+        && request.auth.token.firebase.sign_in_provider == 'password'
         && dealerRecordMatches(request.auth.uid, request.auth.token.get('email', ''));
     }
     function dealerRecordMatches(uid, email) {
       let access = get(/databases/$(database)/documents/wholesale_access/$(uid)).data;
       return access.approved == true && access.email == email;
     }
+    match /wholesale_enquiries/{uid} {
+      allow get: if isAdmin() || (signedIn() && uid == request.auth.uid);
+      allow list: if isAdmin();
+      allow create: if signedIn() && uid == request.auth.uid
+        && request.auth.token.get('email_verified', false) == true
+        && !exists(/databases/$(database)/documents/wholesale_access/$(uid))
+        && validEnquiry(request.resource.data);
+      allow update, delete: if false;
+    }
+    function validEnquiry(d) {
+      return d.keys().hasOnly(['email','business','town','phone','createdAt'])
+        && d.createdAt == request.time
+        && d.email == request.auth.token.get('email', '')
+        && nonemptyString(d.email,254)
+        && nonemptyString(d.business,100) && d.business.size() >= 2
+        && nonemptyString(d.town,80)
+        && d.phone is string && d.phone.matches('[0-9]{10}');
+    }
     match /wholesale_access/{uid} {
       allow get: if isAdmin() || (signedIn() && request.auth.uid == uid);
       allow list: if isAdmin();
-      allow create, update: if isAdmin()
-        && request.resource.data.keys().hasAll(['approved','email'])
-        && request.resource.data.keys().hasOnly(['approved','email'])
-        && request.resource.data.approved is bool
-        && request.resource.data.email is string
-        && request.resource.data.email.size() > 0 && request.resource.data.email.size() <= 254;
+      allow create, update: if isAdmin() && validDecision(request.resource.data);
       allow delete: if isAdmin();
+    }
+    function validDecision(d) {
+      return d.keys().hasOnly(['approved','email','decision','reviewedAt'])
+        && d.reviewedAt == request.time && nonemptyString(d.email,254)
+        && d.decision in ['approved','declined','revoked']
+        && d.approved == (d.decision == 'approved');
     }
     match /navya_medico/wholesale_catalog {
       allow get: if isAdmin() || wholesaleApproved();
@@ -64,7 +84,7 @@ service cloud.firestore {
       allow delete, list: if false;
     }
 
-    function validItem(item) {
+    function validItem(item, limit) {
       let id = item.productId;
       let name = item.name;
       let pack = item.pack;
@@ -75,27 +95,23 @@ service cloud.firestore {
         && id is string && id.size() > 0 && id.size() <= 120
         && name is string && name.size() > 0 && name.size() <= 240
         && pack is string && pack.size() <= 240
-        && price is int && price >= 0 && price <= 10000000
-        && qty is int && qty >= 1 && qty <= 50;
+        && price is number && price > 0 && price <= 10000000
+        && qty is int && qty >= 1 && qty <= limit;
     }
-    function itemOk(items, i) {
-      return items.size() <= i || validItem(items[i]);
+    // Each invalid line exceeds the maximum allowed order on its own.
+    // All other lines are nonnegative. Check each line once to stay below
+    // the rules expression budget even for five wholesale items.
+    function linePaise(items, i, limit) {
+      return items.size() <= i ? 0 : checkedLine(items[i], limit);
     }
-    function lineTotal(items, i) {
-      return items.size() <= i ? 0 : items[i].price * items[i].qty;
+    function checkedLine(item, limit) {
+      return validItem(item, limit) ? math.round(item.price * 100) * item.qty : 1000000001;
     }
-    function validItems(items, total) {
+    function validItems(items, total, limit) {
       return items is list && items.size() > 0 && items.size() <= 5
-        && itemOk(items, 0)
-        && itemOk(items, 1)
-        && itemOk(items, 2)
-        && itemOk(items, 3)
-        && itemOk(items, 4)
-        && total == lineTotal(items, 0)
-          + lineTotal(items, 1)
-          + lineTotal(items, 2)
-          + lineTotal(items, 3)
-          + lineTotal(items, 4);
+        && math.round(total * 100) == checkedLine(items[0], limit)
+          + linePaise(items, 1, limit) + linePaise(items, 2, limit)
+          + linePaise(items, 3, limit) + linePaise(items, 4, limit);
     }
 
     // Prices, stock and actual payment are NOT authoritative in client-submitted requests.
@@ -107,9 +123,9 @@ service cloud.firestore {
         && d.id == id && id.matches('NM[A-Za-z0-9]{20}')
         && owned(d)
         && d.store in ['retail', 'wholesale']
-        && validItems(d.items, d.total)
-        && d.total is int && d.total >= (d.store == 'retail' ? 500 : 2000)
+        && d.total is number && d.total >= (d.store == 'retail' ? 500 : 2000)
         && d.total <= 10000000
+        && validItems(d.items, d.total, d.store == 'retail' ? 50 : 1000)
         && nonemptyString(d.name, 120) && nonemptyString(d.phone, 30) && d.phone.matches('[+]?[0-9]{7,15}')
         && nonemptyString(d.address, 1000)
         && d.status == 'Placed'
@@ -120,10 +136,12 @@ service cloud.firestore {
         && d.createdAt <= request.time.toMillis() + 300000;
     }
     match /orders/{orderId} {
-      allow get, list: if isAdmin() || owned(resource.data);
+      allow get, list: if isAdmin() || (owned(resource.data)
+        && (resource.data.store == 'retail' || (resource.data.store == 'wholesale' && wholesaleApproved())));
       allow create: if signedIn() && (request.resource.data.store == "retail" || wholesaleApproved()) && validOrder(orderId, request.resource.data);
       allow update: if isAdmin()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','stockApplied'])
+        && request.resource.data.get('stockApplied', false) is bool
         && request.resource.data.status in ['Placed','Confirmed','Packed','Out for Delivery','Delivered','Cancelled'];
       allow delete: if false;
     }

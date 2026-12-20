@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
 const vm=require('node:vm');
-const user={uid:'alice',email:'alice@example.com',displayName:'Alice',emailVerified:true};
+const user={uid:'alice',email:'alice@example.com',displayName:'Alice',emailVerified:true,getIdTokenResult:async()=>({signInProvider:'password',claims:{email:'alice@example.com',email_verified:true}})};
 const orderId='NM12345678901234567890';
 function fixture(file){
   const html=fs.readFileSync(path.join(__dirname,'..',file),'utf8'),elements=new Map(),subscriptions=[],writes=[],reads=[],redirects=[];
@@ -33,10 +33,10 @@ function fixture(file){
   }
   const auth={currentUser:null,onAuthStateChanged(fn){observer=fn;},async signOut(){emit(null);}};
   const location={replace:url=>redirects.push(url),reload(){}};
-  const context=vm.createContext({document,location,window:{location},firebase:{initializeApp(){},auth:()=>auth,firestore:()=>({collection:ref})},
+  const context=vm.createContext({document,ShopStock:require("../shop-stock.js"),location,window:{location},firebase:{initializeApp(){},auth:()=>auth,firestore:()=>({collection:ref})},
     console:{error(){}},localStorage:{removeItem(){}},setTimeout:()=>0,clearTimeout(){}});
   for(const [,script] of html.matchAll(/<script>([\s\S]*?)<\/script>/g))vm.runInContext(script,context);
-  function emit(u){auth.currentUser=u;observer(u);}
+  function emit(u){auth.currentUser=u;return observer(u);}
   const click=id=>el(id).handlers.click();
   const active=()=>subscriptions.filter(x=>!x.closed);
   const snapshot=(value,fromCache=false)=>({exists:true,metadata:{fromCache},data:()=>({value})});
@@ -59,14 +59,14 @@ for(const file of ['retail.html','wholesale.html']){
     const f=fixture(file);
     await f.click('placeOrderBtn');
     assert.equal(f.writes.length,0);
-    f.emit(null);assert.equal(f.active().length,0);assert.equal(f.redirects.at(-1),file==='wholesale.html'?'wholesale-access.html':'login.html');assert.equal(f.body.style.visibility,'hidden');
-    f.emit(user);assert.equal(f.active().length,file==='wholesale.html'?1:2);
+    f.emit(null);assert.equal(f.active().length,0);assert.equal(f.redirects.at(-1),file==='wholesale.html'?'wholesale-access.html':'login.html?next=retail');assert.equal(f.body.style.visibility,'hidden');
+    await f.emit(user);assert.equal(f.active().length,file==='wholesale.html'?1:2);
     f.active()[0].next(f.snapshot([{id:'p1',name:'Cached',category:'otc',mrp:2500}],true));
     assert.equal(f.el('placeOrderBtn').disabled,true);
     await f.click('placeOrderBtn');assert.equal(f.writes.length,0);
   });
   test(file+' submits UID-owned order and cleans listeners on logout',async()=>{
-    const f=fixture(file);f.emit(user);f.ready();
+    const f=fixture(file);await f.emit(user);f.ready();
     assert.equal(f.el('placeOrderBtn').disabled,false);
     f.el('custPhone').value='9999999999';f.el('custAddress').value='Pickup';
     await f.click('placeOrderBtn');
@@ -85,7 +85,7 @@ for(const file of ['retail.html','wholesale.html']){
     assert.equal(f.el('myOrdersList').textContent,'');
   });
   test(file+' denies foreign order rendering and stale catalog writes',async()=>{
-    const f=fixture(file);f.emit(user);f.ready();
+    const f=fixture(file);await f.emit(user);f.ready();
     f.el('trackOrderId').value=orderId;
     f.setResponse({exists:true,data:()=>({userId:'bob',items:[],total:500})});
     // Handler starts async lookup; allow promise continuation.
@@ -100,7 +100,7 @@ for(const file of ['retail.html','wholesale.html']){
 
 for(const file of ['retail.html','wholesale.html']){
  test(file+' rejects invalid phone, missing address, expired or unknown stock and renamed items',async()=>{
-  const f=fixture(file);f.emit(user);f.ready();
+  const f=fixture(file);await f.emit(user);f.ready();
   f.el('custPhone').value='abcdefghi';f.el('custAddress').value='Pickup';await f.click('placeOrderBtn');assert.equal(f.writes.length,0);
   f.el('custPhone').value='9999999999';f.el('custAddress').value='';await f.click('placeOrderBtn');assert.equal(f.writes.length,0);
   f.el('custAddress').value='Pickup';const cat=f.active().find(x=>(x.key.endsWith('/catalog')||x.key.endsWith('/wholesale_catalog')));
@@ -113,13 +113,13 @@ for(const file of ['retail.html','wholesale.html']){
 }
 
 test('wholesale denies nonapproved user and cached approval; revocation clears cart and listeners',async()=>{
- const f=fixture('wholesale.html');f.emit(user);
+ const f=fixture('wholesale.html');await f.emit(user);
  const approval=f.active()[0];assert.equal(approval.key,'wholesale_access/alice');
  approval.next({exists:true,metadata:{fromCache:true},data:()=>({approved:true,email:user.email})});
  assert.equal(f.active().length,1);assert.equal(f.body.style.visibility,'hidden');
  approval.next({exists:true,metadata:{fromCache:false},data:()=>({approved:false,email:user.email})});
  assert.equal(f.active().length,0);assert.equal(f.redirects.at(-1),'wholesale-access.html');
- f.emit(user);f.ready();assert.equal(f.active().length,3);
+ await f.emit(user);f.ready();assert.equal(f.active().length,3);
  const current=f.active().find(x=>x.key==='wholesale_access/alice');
  current.next({exists:false,metadata:{fromCache:false}});
  assert.equal(f.active().length,0);assert.equal(f.body.style.visibility,'hidden');

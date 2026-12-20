@@ -3,12 +3,16 @@
   "private": true,
   "version": "1.0.0",
   "scripts": {
-    "test": "node --test tests/admin-auth.test.cjs tests/shop-auth.test.cjs tests/public-pages.test.cjs",
-    "test:rules": "firebase emulators:exec --project demo-navya-migration --only firestore \"node --test tests/firestore-rules.test.cjs\""
+    "test": "node --test tests/admin-auth.test.cjs tests/shop-auth.test.cjs tests/public-pages.test.cjs tests/shop-stock.test.cjs",
+    "test:rules": "firebase emulators:exec --project demo-navya-migration --only firestore \"node --test tests/firestore-rules.test.cjs\"",
+    "test:shop": "firebase emulators:exec --project demo-navya-shop --only firestore,auth \"node tests/website-browser.cjs\""
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "4.0.1",
     "firebase": "11.10.0",
-    "firebase-tools": "14.12.0"
+    "firebase-tools": "14.12.0",
+    "playwright": "1.62.1",
+    "firebase-admin": "13.10.0",
+    "web-firebase": "npm:firebase@10.7.1"
   }
 }
