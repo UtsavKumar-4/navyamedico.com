@@ -139,7 +139,7 @@ async function check(user){
    const token=await user.getIdTokenResult();
    if(n!==generation||auth.currentUser!==user)return;
    if(token.signInProvider==='password'&&token.claims.email_verified===true&&token.claims.email===user.email){
-    location.replace('wholesale.html');return;
+    location.replace(location.hash === '#orders' ? 'wholesale.html#orders' : 'wholesale.html');return;
    }
    message('Approved. Switch account and sign in with your approved email and password. Use Set or reset password if needed.');return;
   }

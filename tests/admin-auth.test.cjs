@@ -37,7 +37,7 @@ function fixture() {
       return {exists:!!value,data:()=>value};
     },set:(r,v)=>r.set(v),update:(r,v)=>r.update(v)})};
   const firestore=()=>db;firestore.FieldValue={serverTimestamp:()=>({toMillis:()=>1})};
-  const context=vm.createContext({document,ShopStock:require('../shop-stock.js'),confirm:()=>true,firebase:{initializeApp(_,name){assert.equal(name,'navya-admin');return {auth:()=>auth,firestore}},auth:{Auth:{Persistence:{SESSION:'session'}}},firestore},console:{error(){}},setTimeout:()=>0,clearTimeout(){}});
+  const context=vm.createContext({document,ShopOrders:require('../shop-orders.js'),ShopStock:require('../shop-stock.js'),confirm:()=>true,firebase:{initializeApp(_,name){assert.equal(name,'navya-admin');return {auth:()=>auth,firestore}},auth:{Auth:{Persistence:{SESSION:'session'}}},firestore},console:{error(){}},setTimeout:()=>0,clearTimeout(){}});
   for(const [,script] of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) vm.runInContext(script,context);
   async function emit(u){auth.currentUser=u;await observer(u);}
   const el=id=>elements.get(id), click=id=>el(id).handlers.click(), submit=id=>el(id).handlers.submit({preventDefault(){}});

@@ -135,14 +135,50 @@ service cloud.firestore {
         && d.createdAt >= request.time.toMillis() - 300000
         && d.createdAt <= request.time.toMillis() + 300000;
     }
+    function ownsVisibleOrder(o) {
+      return owned(o) && (o.store == 'retail' || (o.store == 'wholesale' && wholesaleApproved()));
+    }
+    function pendingUPI(o) {
+      return o.payMethod == 'upi' && o.paymentStatus == 'Pending online payment'
+        && o.get('paymentConfirmedAt', null) == null;
+    }
+    function customerCancellation(old, next) {
+      return ownsVisibleOrder(old)
+        && old.status == 'Placed' && old.get('stockApplied', false) == false
+        && old.get('paymentConfirmedAt', null) == null
+        && ((old.payMethod == 'cod' && old.paymentStatus == 'Cash on Delivery') || pendingUPI(old))
+        && next.diff(old).affectedKeys().hasOnly(['status','cancelledAt','cancelledBy'])
+        && next.status == 'Cancelled' && next.cancelledAt == request.time
+        && next.cancelledBy == 'customer';
+    }
+    function confirmPayment(old, next) {
+      return old.status in ['Placed','Confirmed','Packed','Out for Delivery','Delivered']
+        && pendingUPI(old) && old.total is number && old.total > 0
+        && next.diff(old).affectedKeys().hasOnly(['paymentStatus','paymentConfirmedAt'])
+        && next.paymentStatus == 'Paid' && next.paymentConfirmedAt == request.time;
+    }
+    function transition(old, next) {
+      let before = old.status;
+      let after = next.status;
+      let allocated = next.get('stockApplied', false);
+      return next.diff(old).affectedKeys().hasOnly(['status','stockApplied'])
+        && allocated is bool
+        && before in ['Placed', 'Confirmed', 'Packed', 'Out for Delivery']
+        && ((after == 'Cancelled' && !allocated)
+          || (before == 'Placed' && after == 'Confirmed' && allocated
+            && old.get('stockApplied', false) == false
+            && (old.payMethod == 'cod' || (old.payMethod == 'upi' && old.paymentStatus == 'Paid')))
+          || (allocated == old.get('stockApplied', false)
+            && ((before == 'Confirmed' && after == 'Packed')
+              || (before == 'Packed' && after in ['Out for Delivery','Delivered'])
+              || (before == 'Out for Delivery' && after == 'Delivered'))));
+    }
     match /orders/{orderId} {
-      allow get, list: if isAdmin() || (owned(resource.data)
-        && (resource.data.store == 'retail' || (resource.data.store == 'wholesale' && wholesaleApproved())));
+      allow get, list: if isAdmin() || ownsVisibleOrder(resource.data);
       allow create: if signedIn() && (request.resource.data.store == "retail" || wholesaleApproved()) && validOrder(orderId, request.resource.data);
-      allow update: if isAdmin()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','stockApplied'])
-        && request.resource.data.get('stockApplied', false) is bool
-        && request.resource.data.status in ['Placed','Confirmed','Packed','Out for Delivery','Delivered','Cancelled'];
+      allow update: if (isAdmin() && (transition(resource.data, request.resource.data)
+          || confirmPayment(resource.data, request.resource.data)))
+        || customerCancellation(resource.data, request.resource.data);
       allow delete: if false;
     }
     match /{document=**} {

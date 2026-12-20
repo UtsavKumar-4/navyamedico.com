@@ -127,6 +127,8 @@
   @media(max-width:640px){.panel{padding:16px}.wrap{padding-inline:12px}.admin-tab{padding:8px 12px}.admin-tabs{gap:6px}.stat-cards{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.stat-card{padding:10px;overflow-wrap:anywhere}.stat-card .num{font-size:20px}}
 </style>
 <script src="shop-stock.js"></script>
+<script src="shop-orders.js"></script>
+<link rel="stylesheet" href="shop-orders.css">
 </head>
 <body>
 
@@ -289,7 +291,7 @@
       </div>
       <div class="panel">
         <h3>All orders</h3>
-        <p style="font-size:12px;color:var(--ink-soft);">Newest first. Verify product prices, stock, prescriptions and any UPI payment directly before confirming or dispatching. Confirming a new order checks rates and deducts stock. Cancelling a confirmed allocation returns its stock once.</p>
+        <p style="font-size:12px;color:var(--ink-soft);">Check prices, stock and prescriptions. For UPI, match the full credit in your bank or UPI app before choosing Confirm payment. Confirming the order then deducts stock. Cancellation restores allocated stock. Handle refunds separately.</p>
         <table>
           <thead><tr><th>Order ID</th><th>Store</th><th>Customer</th><th>Items</th><th>Total</th><th>Payment</th><th>Status</th><th>Placed</th></tr></thead>
           <tbody id="ordersTableBody"></tbody>
@@ -522,7 +524,7 @@
         <td>₹${escapeHtml(p.mrp)}</td>
         <td>${escapeHtml(p.discount || 0)}%</td>
         <td>₹${price}</td>
-        <td style="${stockColor}">${stock}</td>
+        <td style="${stockColor}">${stock === 0 ? '0 · Out of stock' : stock}</td>
         <td>${escapeHtml(p.batch || '—')}</td>
         <td>${escapeHtml(p.expiry || '—')}</td>
         <td class="row-actions">
@@ -654,6 +656,23 @@
     document.getElementById('statPendingOrders').textContent = pending;
   }
 
+  function paymentCell(o){
+    const confirmed = ShopOrders.paid(o);
+    const when = confirmed && o.paymentConfirmedAt ? ShopOrders.dateText(o.paymentConfirmedAt) : '';
+    const review = o.payMethod === 'upi' && o.status === 'Cancelled';
+    return `<td class="order-payment-cell">
+      ${ShopOrders.paymentText(o)}
+      ${when ? `<small>${escapeHtml(when)}</small>` : ''}
+      ${ShopOrders.canConfirmPayment(o) ? '<button type="button" data-confirm-payment>Confirm payment</button>' : ''}
+      ${review ? `<small class="refund-note">${confirmed ? 'Check manual refund' : 'Check for any credit before closing'}</small>` : ''}
+    </td>`;
+  }
+
+  function orderActions(o){
+    return ShopStock.next(o.status).filter(status =>
+      status !== 'Confirmed' || o.payMethod === 'cod' || ShopOrders.paid(o));
+  }
+
   function renderOrders(){
     const tbody = document.getElementById('ordersTableBody');
     if(orders.length === 0){
@@ -662,8 +681,8 @@
     }
     tbody.innerHTML = orders.map(o => {
       const itemsSummary = (Array.isArray(o.items) ? o.items.filter(it => it && typeof it === 'object') : []).map(it => `${escapeHtml(it.name)} × ${escapeHtml(it.qty)}<br><small>${escapeHtml(it.pack)} · ₹${escapeHtml(it.price??'—')} each</small>`).join('<br>');
-      const statusOptions = [o.status,...ShopStock.next(o.status)].filter(s=>ORDER_STATUSES.includes(s)).map(s => `<option value="${s}" ${o.status === s ? 'selected' : ''}>${s}</option>`).join('');
-      const placedDate = o.createdAt ? new Date(o.createdAt).toLocaleString('en-IN', { day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit' }) : '—';
+      const statusOptions = [o.status,...orderActions(o)].filter(s=>ORDER_STATUSES.includes(s)).map(s => `<option value="${s}" ${o.status === s ? 'selected' : ''}>${s}</option>`).join('');
+      const placedDate = o.createdAt ? ShopOrders.dateText(o.createdAt) : '—';
       return `<tr data-order-id="${escapeHtml(o.id)}">
         <td class="mono">${escapeHtml(o.id)}</td>
         <td><span class="store-tag ${o.store === 'wholesale' ? 'wholesale' : ''}">${escapeHtml(o.store || '—')}</span></td>
@@ -671,33 +690,66 @@
           <details><summary>Delivery</summary><div class="delivery">${escapeHtml(o.address || 'Check with buyer')}</div></details></td>
         <td style="max-width:220px;">${itemsSummary}</td>
         <td>₹${escapeHtml(o.total)}</td>
-        <td>${o.payMethod === 'upi' ? 'UPI (unverified)' : 'COD'}</td>
-        <td><select class="order-status-select" aria-label="Status of ${escapeHtml(o.id)}">${statusOptions}</select></td>
+        ${paymentCell(o)}
+        <td><select class="order-status-select" aria-label="Status of ${escapeHtml(o.id)}">${statusOptions}</select>
+          ${o.cancelledBy === 'customer' ? '<small class="cancelled-customer">Cancelled by customer</small>' : ''}
+        </td>
         <td style="color:var(--ink-soft);font-size:11.5px;">${placedDate}</td>
       </tr>`;
     }).join('');
   }
 
   const updating=new Set();
+  document.getElementById('ordersTableBody').addEventListener('click', async event => {
+    const button = event.target.closest('[data-confirm-payment]');
+    if(!button || !canManage('orders')) return;
+    const id = button.closest('tr').dataset.orderId;
+    const current = orders.find(o => o.id === id);
+    if(!current || updating.has(id) || !ShopOrders.canConfirmPayment(current)) return;
+    if(!confirm(`Confirm UPI payment of ₹${current.total} for order ${id}?\n\nCheck that this exact credit is in the shop’s bank or UPI app and has not been used for another order. This records a manual confirmation only.`)) return;
+    const generation = listenerVersion, user = authorizedUser;
+    const active = () => generation === listenerVersion && user === auth.currentUser && user === authorizedUser;
+    updating.add(id);
+    updateControls();
+    try {
+      await nmDb.runTransaction(async tx => {
+        const ref = nmDb.collection('orders').doc(id);
+        const latest = (await tx.get(ref)).data();
+        if(!active() || !latest || latest.userId !== current.userId || latest.total !== current.total ||
+          latest.status !== current.status || !ShopOrders.canConfirmPayment(latest))
+          throw Error('Order changed. Review the latest payment and status.');
+        tx.update(ref, {paymentStatus:'Paid', paymentConfirmedAt:firebase.firestore.FieldValue.serverTimestamp()});
+      });
+      if(active()) showToast('UPI payment confirmed. Order status unchanged.');
+    } catch(err) {
+      if(active()) showToast(err.code ? 'Payment could not be confirmed. Check the order and connection.' : err.message, true);
+    } finally {
+      if(active()){ updating.delete(id); updateControls(); }
+    }
+  });
   document.getElementById('ordersTableBody').addEventListener('change',async e=>{
     if(!canManage('orders')||!e.target.classList.contains('order-status-select'))return;
     const orderId=e.target.closest('tr')?.dataset.orderId;
     const target=e.target.value,current=orders.find(o=>o.id===orderId);
-    if(!current||updating.has(orderId)||!ShopStock.next(current.status).includes(target)){renderOrders();updateControls();return;}
+    if(!current||updating.has(orderId)||!orderActions(current).includes(target)){renderOrders();updateControls();return;}
     const confirming=target==='Confirmed',restore=target==='Cancelled'&&current.stockApplied===true;
     if((confirming||restore)&&!canEditStock()){renderOrders();updateControls();return;}
     if(confirming&&!confirm('Have you checked this order, prescription requirements, stock and payment? Confirming will deduct stock.')){renderOrders();updateControls();return;}
-    if(target==='Cancelled'&&!confirm(restore?'Cancel and return the allocated units to stock?':'Cancel this request? No automatic stock movement.')){renderOrders();updateControls();return;}
+    if(target==='Cancelled'){
+      const question=restore?'Cancel and return the allocated units to stock?':'Cancel this request? No automatic stock movement.';
+      const warning=current.payMethod==='upi'?'\nCheck the bank for this payment and arrange any refund manually.':'';
+      if(!confirm(question+warning)){renderOrders();updateControls();return;}
+    }
     const gen=listenerVersion,user=authorizedUser;
     const active=()=>gen===listenerVersion&&user===auth.currentUser&&authorizedUser===user;
-    updating.add(orderId);e.target.disabled=true;
+    updating.add(orderId);updateControls();
     try{
       await nmDb.runTransaction(async tx=>{
         const orderRef=nmDb.collection('orders').doc(orderId);
         const o=(await tx.get(orderRef)).data();
         if(!o||!active())throw Error('Order or session unavailable.');
         if(o.status===target)return;
-        if(o.status!==current.status||o.stockApplied!==current.stockApplied)throw Error('Order changed. Check its latest status.');
+        if(o.status!==current.status||o.stockApplied!==current.stockApplied||o.paymentStatus!==current.paymentStatus||!orderActions(o).includes(target))throw Error('Order changed. Check its latest status.');
         if(confirming&&o.store==='wholesale'){
           const grant=await tx.get(nmDb.collection('wholesale_access').doc(o.userId));
           if(!grant.exists||grant.data().approved!==true)throw Error('The wholesale account is no longer approved.');
@@ -723,7 +775,9 @@
     el('approveDealerBtn').disabled = !canReview();
     el('revokeDealerBtn').disabled = !canReview();
     el('saveUpiBtn').disabled = !canManage('settings');
-    document.querySelectorAll('.order-status-select').forEach(node=>{node.disabled=!canManage('orders')||updating.has(node.closest('tr')?.dataset.orderId);});
+    document.querySelectorAll('.order-status-select,[data-confirm-payment]').forEach(node=>{
+      node.disabled=!canManage('orders') || updating.has(node.closest('tr')?.dataset.orderId) || node.options?.length===1;
+    });
     el('adminDataStatus').textContent = ready.size === 6
       ? '' : 'Waiting for authorized database data. If this persists, check Firestore rules.';
   }

@@ -1,0 +1,76 @@
+.order-receipt {
+  background:var(--white);
+  border:1px solid var(--foil-line);
+  border-radius:14px;
+  margin:0 0 12px;
+  padding:14px;
+  font-size:13px;
+  text-align:left;
+  line-height:1.5;
+  overflow-wrap:anywhere;
+  color:var(--ink);
+}
+.order-heading {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:6px;
+  color:var(--pine);
+}
+.order-heading strong {
+  font-size:12px;
+  padding:3px 10px;
+  background:var(--foil);
+  border-radius:16px;
+}
+.order-heading b {font-size:16px}
+.order-number {margin-top:8px; font:600 12px 'IBM Plex Mono',monospace}
+.order-receipt ul {list-style:none; padding:8px 0; margin:0}
+.order-receipt li {margin:4px 0}
+.order-receipt small {display:block}
+.order-receipt small,.order-when,.receipt-note {color:var(--ink-soft); font-size:12px}
+.order-payment {border-top:1px dashed var(--foil-line); padding-top:8px; font-weight:600}
+.receipt-note {margin-top:6px}
+.receipt-note a {color:var(--pine); text-decoration:underline}
+.order-receipt button[data-cancel-order] {
+  border:1px solid #a43228;
+  background:var(--white);
+  color:#932f26;
+  border-radius:22px;
+  width:100%;
+  margin:12px 0 0;
+  padding:10px;
+  font:600 13px Inter,sans-serif;
+  cursor:pointer;
+}
+.order-receipt button[data-cancel-order]:hover {background:#fff1ed}
+.cart-warning,.refund-note {display:block; font-size:12px; color:#932f26; font-weight:600}
+.order-payment-cell {min-width:160px; white-space:normal}
+.order-payment-cell small {display:block; margin-top:4px}
+button[data-confirm-payment] {
+  display:block;
+  border:none;
+  background:var(--pine);
+  color:#fff;
+  border-radius:22px;
+  padding:10px 12px;
+  font:600 12px Inter,sans-serif;
+  margin-top:8px;
+  cursor:pointer;
+}
+.order-receipt button:disabled,.add-btn:disabled,.place-order-btn:disabled,button[data-confirm-payment]:disabled {
+  opacity:.55;
+  cursor:not-allowed;
+}
+.account-box,.track-box {max-width:460px}
+#myOrdersList {max-height:min(54vh,520px); overscroll-behavior:contain}
+.account-greeting,#ocOrderId {overflow-wrap:anywhere}
+@media(max-width:480px){
+  .account-body,.track-body {padding:14px}
+  .order-receipt {padding:12px}
+}
+.cancelled-customer {display:block; margin-top:4px; color:var(--ink-soft)}
+.receipt-note {background:var(--paper); border-radius:8px; padding:10px}
+.order-receipt li:last-child {margin-bottom:0}
+.order-confirm-box #ocNote {margin-bottom:14px}
