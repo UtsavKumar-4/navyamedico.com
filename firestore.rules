@@ -58,6 +58,11 @@ service cloud.firestore {
       allow delete, list: if false;
     }
 
+    match /online_invoices/{orderId} {
+      allow get: if isAdmin() || (owned(resource.data) && resource.data.voided == false);
+      allow list,write: if false;
+    }
+    // Private ERP snapshots and invoice counters have no client permissions.
     match /orders/{orderId} {
       allow get, list: if isAdmin() || owned(resource.data);
       // Server verifies rates, role, inventory and transitions; clients cannot bypass it.

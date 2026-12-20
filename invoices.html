@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en-IN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Order bills · Navya Medico</title>
+<link rel="stylesheet" href="erp/erp.css">
+<style>
+body{max-width:920px;margin:auto;padding:24px}main{padding:18px 0}
+h1{font-family:Georgia,serif}header{padding:0;margin-bottom:16px}
+@media print{header,#status,.actions,#list{display:none!important}#bill{border:0;padding:0}.scroll{overflow:visible}}
+</style>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+</head>
+<body>
+<header class="head"><h1>Order bills</h1><a href="dashboard.html">My account</a></header>
+<p id="status" role="status">Checking account…</p>
+<main class="stack"><section class="card stack" id="list" hidden></section><article id="bill" class="card stack" hidden></article></main>
+<script>
+'use strict';
+const firebaseConfig={apiKey:"AIzaSyCIU2hoNW-WgsiOsFQTOtUSwgHoeb2NqrM",authDomain:"navya-medico.firebaseapp.com",projectId:"navya-medico",storageBucket:"navya-medico.firebasestorage.app",messagingSenderId:"168152319649",appId:"1:168152319649:web:79d3c8283d7ef48f5f52e0",measurementId:"G-LCEM6V9G76"};
+firebase.initializeApp(firebaseConfig);
+const db=firebase.firestore(),auth=firebase.auth();
+const list=document.getElementById('list'),bill=document.getElementById('bill'),statusText=document.getElementById('status');
+const id=new URLSearchParams(location.search).get('id');
+const money=v=>new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR'}).format(v/100);
+const add=(parent,tag,v)=>{const el=document.createElement(tag);el.textContent=v;parent.append(el);return el;};
+let version=0;
+function clear(){
+ version++;list.replaceChildren();bill.replaceChildren();bill.hidden=list.hidden=true;statusText.textContent='';
+}
+function display(o,b){
+ add(bill,'h1','Navya Medico');
+ add(bill,'h2',b.number+' · '+new Date(b.at).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'}));
+ add(bill,'small','PRACTICE COPY · NOT A TAX INVOICE');
+ add(bill,'p',o.name+' · '+o.store+' · '+o.id);
+ const wrap=add(bill,'div','');wrap.className='scroll';
+ const table=add(wrap,'table',''),tr=add(table,'tr','');
+ for(const label of ['Item / Pack','Batch','Expiry','Qty','Rate','Total'])add(tr,'th',label);
+ for(const l of o.items){
+  const row=add(table,'tr','');
+  for(const v of [l.name+' · '+l.pack,l.batch,l.expiry,l.qty,money(l.pricePaise),money(l.grossPaise)])add(row,'td',v);
+ }
+ add(bill,'h2','Total '+money(o.totalPaise));
+ add(bill,'p','Estimated tax included '+money(o.taxPaise)+' · COD · Payment not verified');
+ const controls=add(bill,'div','');controls.className='row actions';
+ add(controls,'button','Print / Save PDF').onclick=()=>window.print();
+ if(b.pdf)add(controls,'button','Download PDF').onclick=()=>{
+   const url=URL.createObjectURL(new Blob([Uint8Array.from(atob(b.pdf),c=>c.charCodeAt(0))],{type:'application/pdf'}));
+   const a=document.createElement('a');a.href=url;a.download=b.number+'.pdf';a.click();
+   setTimeout(()=>URL.revokeObjectURL(url),10000);
+ };
+ bill.hidden=false;
+}
+auth.onAuthStateChanged(async user=>{
+ clear();
+ if(!user){location.replace('login.html');return;}
+ const start=version,valid=()=>start===version&&auth.currentUser?.uid===user.uid;
+ statusText.textContent='Loading confirmed orders…';
+ try{
+  if(id!==null){
+   if(!/^NM[A-Za-z0-9]{20}$/.test(id))throw Error();
+   const [order,invoice]=await Promise.all(['orders','online_invoices'].map(c=>db.collection(c).doc(id).get({source:'server'})));
+   if(!valid())return;
+   const o=order.data(),b=invoice.data();
+   if(!b||b.voided!==false||!o||o.status==='Cancelled'||o.invoice?.number!==b.number||o.userId!==b.userId)throw Error();
+   display(o,b);statusText.textContent='';
+  }else{
+   const result=await db.collection('orders').where('userId','==',user.uid).get({source:'server'});
+   if(!valid())return;
+   const rows=result.docs.filter(d=>d.data().invoice&&!d.data().invoice.voided&&d.data().status!=='Cancelled').sort((a,b)=>b.data().invoice.at-a.data().invoice.at);
+   list.hidden=!rows.length;statusText.textContent=rows.length?'':'No confirmed bills yet.';
+   for(const row of rows){
+    const o=row.data();
+    const a=add(list,'a',o.invoice.number+' · '+money(o.totalPaise)+' · '+o.status);
+    a.href='invoices.html?id='+encodeURIComponent(row.id);
+   }
+  }
+ }catch{if(valid()){clear();statusText.textContent='Bill unavailable. Check your account, connection or order status.';}}
+},()=>{clear();statusText.textContent='Could not verify this account.';});
+window.addEventListener('pagehide',clear);
+window.addEventListener('pageshow',e=>{if(e.persisted)location.reload();});
+</script>
+</body></html>

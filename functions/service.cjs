@@ -1,5 +1,7 @@
 'use strict';
 const c=require('./core.cjs');
+const {orderPDF}=require('./order-pdf.cjs');
+const {bridge}=require('./erp-sync.cjs');
 function service(db,clock=()=>Date.now()){
  const ref=(collection,id)=>db.collection(collection).doc(id);
  const data=s=>s.exists?s.data():null;
@@ -28,6 +30,7 @@ function service(db,clock=()=>Date.now()){
   return db.runTransaction(async tx=>{
    const b=data(await tx.get(ref('inventory_batches',input.id)));
    if(!b||b.version!==input.version)c.fail('failed-precondition','Batch changed. Refresh and retry.');
+   if(b.erpBook)c.fail("failed-precondition","Edit the item on the ERP laptop.");
    const next={...b,...prices,version:b.version+1,updatedAt:clock()};
    writeBatch(tx,input.id,next);return {id:input.id,version:next.version};
   });
@@ -55,13 +58,14 @@ function service(db,clock=()=>Date.now()){
     const access=data(snapshots[cursor++]);if(auth.token?.email_verified!==true||!access||access.approved!==true||access.email!==auth.token.email)c.fail('permission-denied','Wholesale approval required.');
    }
    const batches=snapshots.slice(2,2+lines.length).map(data),quote=c.buildSale(lines,batches,input.store,clock());
+   if(!online&&batches.some(b=>b.erpBook))c.fail('failed-precondition','Use ERP counter stock for these items.');
    if(online&&quote.totalPaise<(input.store==='retail'?50000:200000))c.fail('failed-precondition','Minimum order not met.');
    if(!online&&quote.items.some(i=>i.rx)&&!payload.rxReviewed)c.fail('failed-precondition','Prescription verification required.');
    const record={id:input.id,userId:uid,store:input.store,name:name||'Walk-in customer',phone,address,createdAt:clock(),...quote,payMethod:method,
     status:online?'Placed':'Completed',paymentStatus:online?(method==='upi'?'Pending online payment':'Cash on Delivery'):(method==='credit'?'Due':'Staff confirmed receipt'),stockReserved:online,source:online?'online':'pos'};
    // Results are only returned to the submitting account. No private purchase or other-channel pricing in sale rows.
    const result=online?{id:record.id,total:record.total,totalPaise:record.totalPaise}:record;
-   lines.forEach((l,i)=>writeBatch(tx,l.productId,{...batches[i],stock:batches[i].stock-l.qty,version:batches[i].version+1,updatedAt:clock()}));
+   lines.forEach((l,i)=>writeBatch(tx,l.productId,{...batches[i],stock:batches[i].stock-l.qty,...(batches[i].erpBook?{held:(batches[i].held||0)+l.qty}:{}),version:batches[i].version+1,updatedAt:clock()}));
    tx.create(target,record);tx.create(idem,{userId:uid,digest,result});return result;
   });
  }
@@ -72,13 +76,44 @@ function service(db,clock=()=>Date.now()){
    if(o.status===input.status)return {status:o.status};
    if(!c.transition(o.status,input.status))c.fail('failed-precondition','Invalid order status transition.');
    if(input.status==='Confirmed'&&input.reviewed!==true)c.fail('failed-precondition','Review medicines, prices, prescription and payment first.');
-   if(input.status==='Cancelled'&&o.stockReserved===true){
-    const lines=o.items, snapshots=await Promise.all(lines.map(l=>tx.get(ref('inventory_batches',l.productId))));
-    lines.forEach((l,i)=>{const b=data(snapshots[i]);if(!b||!c.int(b.stock+l.qty,0,1000000))c.fail('failed-precondition','Stock reconciliation required.');writeBatch(tx,l.productId,{...b,stock:b.stock+l.qty,version:b.version+1,updatedAt:clock()});});
+   const patch={}, now=clock();
+   if(input.status==='Confirmed'||input.status==='Cancelled'&&o.stockReserved===true){
+     const confirming=input.status==='Confirmed';
+     if(!o.stockReserved||o.source!=='online')c.fail('failed-precondition','This order needs manual reconciliation.');
+     const lines=o.items,snapshots=await Promise.all(lines.map(l=>tx.get(ref('inventory_batches',l.productId))));
+     if(confirming){
+       const counter=ref('invoice_sequences','web');
+       const n=(data(await tx.get(counter))?.last||0)+1;
+       const invoice={number:'WEB-'+String(n).padStart(9,'0'),at:now};
+       const pdf=orderPDF(o,invoice);
+       patch.invoice=invoice;
+       tx.set(counter,{last:n});
+       tx.create(ref('online_invoices',o.id),{...invoice,userId:o.userId,pdf,voided:false});
+     }else if(o.invoice){
+       patch.invoice={...o.invoice,voided:true};
+       tx.update(ref('online_invoices',o.id),{voided:true});
+     }
+     lines.forEach((l,i)=>{
+       const b=data(snapshots[i]);
+       if(!b||!c.int(b.stock+(confirming?0:l.qty),0,1000000))c.fail('failed-precondition','Stock reconciliation required.');
+       if(confirming&&(b.expiry<c.monthAt(now)||b.expiry!==l.expiry || b.batch!==l.batch))
+         c.fail('failed-precondition','Batch changed or expired before confirmation.');
+       if(!confirming)b.stock+=l.qty;
+       if(b.erpBook){
+         if(confirming||!o.invoice)b.held-=l.qty;
+         if(confirming||o.invoice){
+           const sign=confirming?1:-1;
+           b.sold+=sign*l.qty;b.revenue+=sign*l.grossPaise;
+         }
+         if(![b.held,b.sold,b.revenue].every(n=>Number.isSafeInteger(n)&&n>=0))
+           c.fail('failed-precondition','Web allocation mismatch.');
+       }
+       if(!confirming||b.erpBook)writeBatch(tx,l.productId,{...b,version:b.version+1,updatedAt:now});
+     });
    }
-   tx.update(or,{status:input.status,stockReserved:input.status==='Cancelled'||input.status==='Delivered'?false:o.stockReserved===true,updatedAt:clock()});return {status:input.status};
+   tx.update(or,{...patch,status:input.status,stockReserved:input.status==='Cancelled'||input.status==='Delivered'?false:o.stockReserved===true,updatedAt:clock()});return {status:input.status};
   });
  }
- return {receiveStock,updatePrices,placeOnlineOrder:(a,v)=>sale(a,v,true),createPosInvoice:(a,v)=>sale(a,v,false),changeOrderStatus};
+ return {erpSync:bridge(db,clock,writeBatch),receiveStock,updatePrices,placeOnlineOrder:(a,v)=>sale(a,v,true),createPosInvoice:(a,v)=>sale(a,v,false),changeOrderStatus};
 }
 module.exports={service};

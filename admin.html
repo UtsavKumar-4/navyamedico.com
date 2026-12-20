@@ -164,7 +164,7 @@
     </div>
 
     <div id="medsTab">
-      <div class="panel admin-body"><h3>Unified inventory &amp; counter billing</h3><p>New stock, protected channel rates and POS invoices are managed in the operations panel.</p><a class="save-btn" href="operations.html">Open Inventory &amp; Billing →</a></div>
+      <div class="panel admin-body"><h3>Unified inventory &amp; counter billing</h3><p>New stock, protected channel rates and POS invoices are managed in the operations panel.</p><a class="save-btn" href="operations.html">Open Inventory &amp; Billing →</a> <a class="save-btn" href="erp/index.html">Pharmacy ERP · Practice →</a></div>
       <div class="panel admin-body" hidden>
         <h3>Catalogue</h3><label for="catalogMode">Store</label>
         <select id="catalogMode"><option value="catalog">Retail catalogue</option><option value="wholesale_catalog">Private wholesale catalogue</option></select>
@@ -521,7 +521,7 @@
       const statusOptions = ORDER_STATUSES.map(s => `<option value="${s}" ${o.status === s ? 'selected' : ''}>${s}</option>`).join('');
       const placedDate = o.createdAt ? new Date(o.createdAt).toLocaleString('en-IN', { day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit' }) : '—';
       return `<tr data-order-id="${escapeHtml(o.id)}">
-        <td class="mono">${escapeHtml(o.id)}</td>
+        <td class="mono">${escapeHtml(o.id)}${o.invoice && !o.invoice.voided ? '<br><a href="invoices.html?id='+encodeURIComponent(o.id)+'">View bill</a>' : ''}</td>
         <td><span class="store-tag ${o.store === 'wholesale' ? 'wholesale' : ''}">${escapeHtml(o.store || '—')}</span></td>
         <td>${escapeHtml(o.name || '')}<br><span style="color:var(--ink-soft);">${escapeHtml(o.phone || '')}</span></td>
         <td style="max-width:220px;">${itemsSummary}</td>
