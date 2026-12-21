@@ -7,13 +7,20 @@ service cloud.firestore {
     function isAdmin() {
       return signedIn()
         && request.auth.token.get('admin', false) == true
+        && request.auth.token.firebase.sign_in_provider == 'password'
         && request.auth.token.get('email_verified', false) == true
         && request.auth.token.get('email', '') == 'navyamedico2020@gmail.com';
     }
-    function wholesaleApproved() {
+    // Require a verified Firebase email. A delivery number is only contact information.
+    function customerVerified() {
       return signedIn()
         && request.auth.token.get('email_verified', false) == true
-        && request.auth.token.firebase.sign_in_provider == 'password'
+        && request.auth.token.get('email', '') != ''
+        && request.auth.token.firebase.sign_in_provider in ['password','google.com'];
+    }
+    // Call after customerVerified() or owned().
+    function wholesaleApproved() {
+      return request.auth.token.firebase.sign_in_provider == 'password'
         && dealerRecordMatches(request.auth.uid, request.auth.token.get('email', ''));
     }
     function dealerRecordMatches(uid, email) {
@@ -21,10 +28,9 @@ service cloud.firestore {
       return access.approved == true && access.email == email;
     }
     match /wholesale_enquiries/{uid} {
-      allow get: if isAdmin() || (signedIn() && uid == request.auth.uid);
+      allow get: if isAdmin() || (customerVerified() && uid == request.auth.uid);
       allow list: if isAdmin();
-      allow create: if signedIn() && uid == request.auth.uid
-        && request.auth.token.get('email_verified', false) == true
+      allow create: if customerVerified() && uid == request.auth.uid
         && !exists(/databases/$(database)/documents/wholesale_access/$(uid))
         && validEnquiry(request.resource.data);
       allow update, delete: if false;
@@ -39,7 +45,7 @@ service cloud.firestore {
         && d.phone is string && d.phone.matches('[0-9]{10}');
     }
     match /wholesale_access/{uid} {
-      allow get: if isAdmin() || (signedIn() && request.auth.uid == uid);
+      allow get: if isAdmin() || (customerVerified() && request.auth.uid == uid);
       allow list: if isAdmin();
       allow create, update: if isAdmin() && validDecision(request.resource.data);
       allow delete: if isAdmin();
@@ -51,14 +57,14 @@ service cloud.firestore {
         && d.approved == (d.decision == 'approved');
     }
     match /navya_medico/wholesale_catalog {
-      allow get: if isAdmin() || wholesaleApproved();
+      allow get: if isAdmin() || (customerVerified() && wholesaleApproved());
       allow create, update: if isAdmin() && sharedShape(request.resource.data)
         && request.resource.data.value is list
         && request.resource.data.value.size() <= 5000;
       allow delete, list: if false;
     }
     function owned(data) {
-      return signedIn() && data.get('userId', '') == request.auth.uid;
+      return customerVerified() && data.get('userId', '') == request.auth.uid;
     }
     function nonemptyString(value, max) {
       return value is string && value.size() > 0 && value.size() <= max;
@@ -69,14 +75,14 @@ service cloud.firestore {
         && data.updatedAt is int;
     }
     match /navya_medico/catalog {
-      allow get: if signedIn();
+      allow get: if isAdmin() || customerVerified();
       allow create, update: if isAdmin() && sharedShape(request.resource.data)
         && request.resource.data.value is list
         && request.resource.data.value.size() <= 5000;
       allow delete, list: if false;
     }
     match /navya_medico/settings {
-      allow get: if signedIn();
+      allow get: if isAdmin() || customerVerified();
       allow create, update: if isAdmin() && sharedShape(request.resource.data)
         && request.resource.data.value is map
         && request.resource.data.value.get('upiId', '') is string
@@ -154,7 +160,11 @@ service cloud.firestore {
     function confirmPayment(old, next) {
       return old.status in ['Placed','Confirmed','Packed','Out for Delivery','Delivered']
         && pendingUPI(old) && old.total is number && old.total > 0
-        && next.diff(old).affectedKeys().hasOnly(['paymentStatus','paymentConfirmedAt'])
+        && next.diff(old).affectedKeys().hasOnly(['paymentStatus','paymentConfirmedAt','paymentReceivedAt'])
+        // Bank time is optional and recorded in IST to the minute. Allow for order clock skew.
+        && (!('paymentReceivedAt' in next) || (next.paymentReceivedAt is timestamp
+          && next.paymentReceivedAt <= request.time
+          && next.paymentReceivedAt.toMillis() >= old.createdAt - 360000))
         && next.paymentStatus == 'Paid' && next.paymentConfirmedAt == request.time;
     }
     function transition(old, next) {
@@ -175,7 +185,8 @@ service cloud.firestore {
     }
     match /orders/{orderId} {
       allow get, list: if isAdmin() || ownsVisibleOrder(resource.data);
-      allow create: if signedIn() && (request.resource.data.store == "retail" || wholesaleApproved()) && validOrder(orderId, request.resource.data);
+      allow create: if validOrder(orderId, request.resource.data)
+        && (request.resource.data.store == 'retail' || wholesaleApproved());
       allow update: if (isAdmin() && (transition(resource.data, request.resource.data)
           || confirmPayment(resource.data, request.resource.data)))
         || customerCancellation(resource.data, request.resource.data);

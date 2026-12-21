@@ -1,10 +1,11 @@
 const {test,before,after}=require('node:test');
 const fs=require('node:fs');
 const {initializeTestEnvironment,assertSucceeds,assertFails}=require('@firebase/rules-unit-testing');
-const {doc,collection,getDoc,getDocs,setDoc,updateDoc,deleteDoc,query,where,serverTimestamp}=require('firebase/firestore');
+const {doc,collection,getDoc,getDocs,setDoc,updateDoc,deleteDoc,query,where,serverTimestamp,Timestamp}=require('firebase/firestore');
 const projectId='demo-navya-migration';
 const email='navyamedico2020@gmail.com';
-const eligible={email,email_verified:true,admin:true};
+const customer={email:'alice@example.com',email_verified:true,firebase:{sign_in_provider:'password'}};
+const eligible={email,email_verified:true,admin:true,firebase:{sign_in_provider:'password'}};
 const orderId='NM12345678901234567890';
 const otherId='NM22345678901234567890';
 const legacyId='NM12345678';
@@ -18,8 +19,8 @@ const catalog=db=>doc(db,'navya_medico','catalog');
 const settings=db=>doc(db,'navya_medico','settings');
 before(async()=>{
   env=await initializeTestEnvironment({projectId,firestore:{rules:fs.readFileSync('firestore.rules','utf8')}});
-  alice=env.authenticatedContext('alice').firestore();
-  bob=env.authenticatedContext('bob',{firebase:{sign_in_provider:'password'},email:'bob@example.com',email_verified:true}).firestore();
+  alice=env.authenticatedContext('alice',customer).firestore();
+  bob=env.authenticatedContext('bob',{...customer,firebase:{sign_in_provider:'password'},email:'bob@example.com',email_verified:true}).firestore();
   anon=env.unauthenticatedContext().firestore();
   admin=env.authenticatedContext('admin',eligible).firestore();
   wrong=env.authenticatedContext('wrong',{...eligible,email:'other@example.com'}).firestore();
@@ -38,7 +39,25 @@ before(async()=>{
   });
 });
 after(async()=>{if(env)await env.cleanup()});
-test('anonymous denied; signed-in catalog/settings get only; unknown paths denied',async()=>{
+test('verified email and a supported provider are required on every customer path',async()=>{
+  for(const patch of [{firebase:{sign_in_provider:'phone'}},{firebase:{sign_in_provider:'anonymous'}},{email_verified:false},{email:''},{email_verified:'true'}]){
+    const actor=env.authenticatedContext('alice',{...customer,...patch}).firestore();
+    await assertFails(getDoc(catalog(actor)));
+    await assertFails(getDoc(settings(actor)));
+    await assertFails(getDoc(order(actor)));
+    await assertFails(getDoc(doc(actor,'wholesale_access','alice')));
+    await assertFails(getDoc(doc(actor,'wholesale_enquiries','alice')));
+    const id='NM90000000000000000091';
+    await assertFails(setDoc(order(actor,id),retail('alice',id)));
+    await assertFails(updateDoc(order(actor),cancellation()));
+  }
+  const noPhone=env.authenticatedContext('bob',{email:'bob@example.com',email_verified:true,firebase:{sign_in_provider:'password'}}).firestore();
+  await assertSucceeds(getDoc(doc(noPhone,'navya_medico','wholesale_catalog')));
+  const google=env.authenticatedContext('alice',{...customer,firebase:{sign_in_provider:'google.com'}}).firestore();
+  await assertSucceeds(getDoc(order(google)));
+  await assertFails(getDoc(doc(google,'navya_medico','wholesale_catalog')));
+});
+test('anonymous denied; verified catalog/settings get only; unknown paths denied',async()=>{
   await assertFails(getDoc(catalog(anon)));
   await assertFails(getDoc(settings(anon)));
   await assertFails(getDoc(order(anon)));
@@ -46,6 +65,13 @@ test('anonymous denied; signed-in catalog/settings get only; unknown paths denie
   await assertSucceeds(getDoc(settings(alice)));
   await assertFails(getDocs(collection(alice,'navya_medico')));
   await assertFails(setDoc(doc(admin,'private','x'),{a:1}));
+});
+test('customer phone and Google sessions cannot act as the password-authenticated admin',async()=>{
+  for(const provider of ['phone','google.com']){
+    const account=env.authenticatedContext('admin',{...eligible,firebase:{sign_in_provider:provider}}).firestore();
+    await assertFails(getDocs(collection(account,'orders')));
+    await assertFails(setDoc(settings(account),{value:{upiId:'other@upi'},updatedAt:Date.now()}));
+  }
 });
 test('only verified claimed exact email can manage inventory and UPI',async()=>{
   for(const db of [anon,alice,wrong,unverified,noClaim,stringClaim]){
@@ -107,8 +133,8 @@ test('customers cannot rewrite orders and admin must follow stock and status tra
 test('wholesale catalogue and order creation require approved verified UID and exact email',async()=>{
  const privateCatalog=db=>doc(db,'navya_medico','wholesale_catalog');
  const approval=db=>doc(db,'wholesale_access','bob');
- const wrongEmail=env.authenticatedContext('bob',{firebase:{sign_in_provider:'password'},email:'changed@example.com',email_verified:true}).firestore();
- const unverifiedDealer=env.authenticatedContext('bob',{firebase:{sign_in_provider:'password'},email:'bob@example.com',email_verified:false}).firestore();
+ const wrongEmail=env.authenticatedContext('bob',{...customer,firebase:{sign_in_provider:'password'},email:'changed@example.com',email_verified:true}).firestore();
+ const unverifiedDealer=env.authenticatedContext('bob',{...customer,firebase:{sign_in_provider:'password'},email:'bob@example.com',email_verified:false}).firestore();
  for(const db of [anon,alice,wrongEmail,unverifiedDealer])await assertFails(getDoc(privateCatalog(db)));
  await assertSucceeds(getDoc(privateCatalog(bob)));await assertSucceeds(getDoc(privateCatalog(admin)));
  await assertFails(getDoc(approval(alice)));await assertSucceeds(getDoc(approval(bob)));
@@ -135,7 +161,7 @@ test('wholesale catalogue and order creation require approved verified UID and e
 });
 
 test('verified enquiries are private, immutable and grant no access until shop review',async()=>{
- const applicant=env.authenticatedContext('applicant',{email:'buyer@example.org',email_verified:true,firebase:{sign_in_provider:'password'}}).firestore();
+ const applicant=env.authenticatedContext('applicant',{...customer,email:'buyer@example.org',email_verified:true,firebase:{sign_in_provider:'password'}}).firestore();
  const ask=db=>doc(db,'wholesale_enquiries','applicant'),access=db=>doc(db,'wholesale_access','applicant');
  const info={email:'buyer@example.org',business:'Example shop',town:'Kanti',phone:'9999999999',createdAt:serverTimestamp()};
  const grant={email:info.email,approved:true,decision:'approved',reviewedAt:serverTimestamp()};
@@ -150,7 +176,7 @@ test('verified enquiries are private, immutable and grant no access until shop r
  const rates=db=>doc(db,'navya_medico','wholesale_catalog');
  await assertFails(getDoc(rates(applicant)));await assertSucceeds(setDoc(access(admin),grant));
  await assertSucceeds(getDoc(rates(applicant)));
- const google=env.authenticatedContext('applicant',{email:info.email,email_verified:true,firebase:{sign_in_provider:'google.com'}}).firestore();
+ const google=env.authenticatedContext('applicant',{...customer,email:info.email,email_verified:true,firebase:{sign_in_provider:'google.com'}}).firestore();
  await assertSucceeds(getDoc(catalog(google)));await assertFails(getDoc(rates(google)));
  const id='NM00000000000000000041';
  await assertSucceeds(setDoc(order(applicant,id),retail('applicant',id,{store:'wholesale',items:[{productId:'p1',name:'Sample',pack:'Strip',qty:200,price:10}],total:2000})));
@@ -220,6 +246,16 @@ test('UPI payment is admin-only, timestamped, separate from fulfillment and fina
   await assertFails(updateDoc(ref(admin),payment()));
 });
 
+test('only admin may add statement time at confirmation and it cannot be future, pre-order or edited',async()=>{
+  const ref=await place(514,upi);
+  const credit=paymentReceivedAt=>({...payment(),paymentReceivedAt});
+  for(const bad of [Date.now(),null,Timestamp.fromMillis(Date.now()+3600000),Timestamp.fromMillis(Date.now()-86400000)])
+    await assertFails(updateDoc(ref(admin),credit(bad)));
+  const stamp=Timestamp.fromMillis(Date.now());
+  await assertFails(updateDoc(ref(alice),credit(stamp)));
+  await assertSucceeds(updateDoc(ref(admin),credit(stamp)));
+  await assertFails(updateDoc(ref(admin),{paymentReceivedAt:serverTimestamp()}));
+});
 test('UPI cancelled before payment cannot be marked paid or reopened',async()=>{
   const ref = await place(505,upi);
   await assertSucceeds(updateDoc(ref(alice),cancellation()));

@@ -34,9 +34,11 @@ async function newPage(browser,width=1320){
     if(['http://127.0.0.1:9099','http://127.0.0.1:8089'].includes(url.origin))return route.continue();
     if(url.origin+'/'===host){
       if(pages.has(url.pathname))return route.fulfill({contentType:'text/html; charset=utf-8',body:pages.get(url.pathname)});
-      if(['/shop-stock.js','/shop-orders.js','/shop-orders.css'].includes(url.pathname))
+      if(['/pharmacy.svg','/shop-access.js','/login.js','/shop-stock.js','/shop-orders.js','/shop-orders.css'].includes(url.pathname))
         return route.fulfill({path:path.join(folder,path.basename(url.pathname))});
     }
+    if(url.href==='https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js')
+      return route.fulfill({path:require.resolve('qrcodejs/qrcode.min.js'),contentType:'application/javascript',headers:{'access-control-allow-origin':'*'}});
     if(url.origin==='https://www.gstatic.com'&&/^\/firebasejs\/10\.7\.1\/firebase-(app|auth|firestore)-compat\.js$/.test(url.pathname))
       return route.fulfill({path:path.join(sdk,path.basename(url.pathname)),contentType:'application/javascript'});
     return route.abort();
@@ -80,7 +82,11 @@ async function submitOrder(page, upi=false) {
   await enter(page,'custName','Sample customer');
   await enter(page,'custPhone','9000000002');
   await enter(page,'custAddress','Pickup');
-  if(upi)await page.check('#payOnlineOption:not(.disabled) input');
+  if(upi){
+    await page.check('#payOnlineOption:not(.disabled) input');
+    assert(await page.isVisible('#upiPayBlock'));
+    assert.equal(await page.locator('a[href^="upi:"],[data-show-qr]').count(),0);
+  }
   await page.click('#placeOrderBtn');
   await page.waitForSelector('#ocActions [data-cancel-order]');
   const id=await page.textContent('#ocOrderId');
@@ -159,10 +165,14 @@ async function customerOrders(admin,retail,buyer,buyerEmail,previousId) {
   await addRetail(retail);
   const upi=await submitOrder(retail,true), row=rowFor(upi);
   await textSeen(retail,'#ocActions','Awaiting confirmation');
+  await inspectQR(retail,upi,'500.00');
   await admin.waitForSelector(row+' [data-confirm-payment]:enabled');
   assert.equal(await admin.locator(row+' option[value="Confirmed"]').count(),0);
   await admin.locator(row+' [data-confirm-payment]').scrollIntoViewIfNeeded();
   await screen(admin,'Manual-UPI');
+  await admin.click(row+' .credit-time summary');
+  const bankTime=new Date(Date.now()+19800000).toISOString().slice(0,16);
+  await admin.fill(row+' [data-credit-time]',bankTime);
   await admin.click(row+' [data-confirm-payment]');
   await textSeen(admin,row+' .order-payment-cell','Payment confirmed');
   await textSeen(retail,'#ocActions','Payment confirmed');
@@ -174,6 +184,18 @@ async function customerOrders(admin,retail,buyer,buyerEmail,previousId) {
   assert.equal(payment.status,'Placed');
   assert.equal(payment.stockApplied,undefined);
   assert(payment.paymentConfirmedAt.toMillis()>0);
+  assert.equal(payment.paymentReceivedAt.toMillis(),Date.parse(bankTime+'+05:30'));
+  assert.equal(await retail.locator('#ocActions [data-show-qr]').count(),0);
+  await admin.click('[data-atab="pay"]');
+  await textSeen(admin,'#paymentsBody',upi);
+  assert.equal(await admin.locator('#paymentsBody tr').count(),1);
+  await textSeen(admin,'#paymentsBody','₹500.00');
+  await textSeen(admin,'#paidTotal','₹500.00');
+  assert(!(await admin.textContent('#paymentsBody')).includes('Time unavailable'));
+  await screen(admin,'UPI-history');
+  await mobileReport(admin,'#payTab','Mobile-payments');
+  await admin.click('[data-atab="orders"]');
+  console.log('PASS confirmed-only ledger with receipt date and amount');
   await stockIs(300);
   await retail.click('#cartClose');
   await retail.click('#loginOpenBtn');
@@ -193,22 +215,22 @@ async function customerOrders(admin,retail,buyer,buyerEmail,previousId) {
   await textSeen(retail,'#myOrdersList article:first-child','Refunds are handled manually');
   assert.equal((await doc(upi)).paymentStatus,'Paid');
   await retail.click('#accountCloseBtn');
+  assert((await admin.textContent('#paymentsBody')).includes('Review refund'));
   console.log('PASS manual UPI receipt, stock handled separately, manual refund notice on cancellation');
 
   await addRetail(retail);
   const cod=await submitOrder(retail);
-  await retail.click('#ocTrackBtn');
-  await retail.waitForSelector('#trackResult [data-cancel-order]');
+  assert.equal(await retail.locator('#trackOpenBtn,#trackPanel,#ocTrackBtn').count(),0);
+  await retail.click('#ocOrdersBtn');
+  await retail.waitForSelector('#myOrdersList [data-cancel-order]');
   await transition(cod,'Confirmed');
   await stockIs(290);
-  await textSeen(retail,'#trackResult strong','Confirmed');
-  assert.equal(await retail.locator('#trackResult [data-cancel-order]').count(),0);
-  await retail.click('#trackCloseBtn');
-  await retail.click('#loginOpenBtn');
+  await textSeen(retail,'#myOrdersList article:first-child strong','Confirmed');
+  assert.equal(await retail.locator('#myOrdersList article').count(),4);
   await textSeen(retail,'#myOrdersList',cod);
   assert.equal(await retail.locator('#myOrdersList [data-cancel-order]').count(),0);
   await retail.click('#accountCloseBtn');
-  console.log('PASS live shop confirmation removes the COD cancellation action from tracking and history');
+  console.log('PASS live shop confirmation removes the COD cancellation action from My orders');
 
   await addRetail(retail);
   await retail.check('#payOnlineOption:not(.disabled) input');
@@ -223,7 +245,8 @@ async function customerOrders(admin,retail,buyer,buyerEmail,previousId) {
   await textSeen(admin,'#medTableBody','Out of stock');
   await textSeen(retail,'.cart-warning','Out of stock');
   assert(await retail.isDisabled('#placeOrderBtn'));
-  assert(await retail.isHidden('#upiPayBtn'));
+  assert(await retail.isHidden('#upiPayBlock'));
+  assert(await retail.isDisabled('#payOnlineOption input'));
   await screen(retail,'Stock-cart');
   for(const p of [retail,buyer]){
     await textSeen(p,'.p-oos','Out of stock');
@@ -241,6 +264,176 @@ async function customerOrders(admin,retail,buyer,buyerEmail,previousId) {
   console.log('PASS zero stock in retail, wholesale, admin and an open cart, followed by restock');
   console.log('PASS dashboard wholesale history link enforces approval for retail users');
 }
+async function mobileReport(page,section,name){
+  await page.setViewportSize({width:375,height:812});
+  await page.waitForSelector(section+' table');
+  if(section==='#medsTab'){
+    await page.click('#statExpiring');
+    await page.locator('#medTableBody tr[data-id]').first().waitFor({state:'visible'});
+    assert(await page.locator('#medTableBody td[data-label="Expiry"]').evaluate(td=>td.getBoundingClientRect().bottom<=innerHeight));
+  }
+  assert(await page.locator(section+' table').evaluate(table=>table.scrollWidth<=table.parentElement.clientWidth+1));
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+  await screen(page,name);
+  await page.setViewportSize({width:1320,height:880});
+}
+async function checkFilters(admin,retail,buyer){
+  // Keep these two historical orders local to the isolated emulator.
+  const old='NM00000000000000000991',finished='NM00000000000000000992';
+  for(const [id,status] of [[old,'Placed'],[finished,'Delivered']]){
+    await db.doc('orders/'+id).set({id,userId:'archive',store:'retail',total:600,payMethod:'cod',
+      status,createdAt:Date.now()-86400000,items:[]});
+  }
+  await admin.click('[data-atab="orders"]');
+  await textSeen(admin,'#ordersTableBody',finished);
+  const count=async selector=>Number(await admin.textContent(selector));
+  const displayed=async selector=>admin.locator(selector+' tr[data-order-id]').count();
+  const all=await displayed('#ordersTableBody');
+  await admin.click('#statTodayOrders');
+  assert.equal(await displayed('#ordersTableBody'),await count('#statTodayOrders'));
+  assert.equal(await admin.locator(rowFor(old)+','+rowFor(finished)).count(),0);
+  await admin.click('#statTodaySales');
+  assert.equal(await admin.locator(rowFor(old)+','+rowFor(finished)).count(),0);
+  assert(await admin.locator('.order-status-select').evaluateAll(rows=>rows.every(row=>row.value!=='Cancelled')));
+  const total=await admin.locator('td[data-label="Total"]').evaluateAll(rows=>rows.reduce((n,td)=>n+Number(td.textContent.slice(1)),0));
+  assert.equal(await admin.textContent('#statTodaySales'),'₹'+total);
+  await admin.click('#statPendingOrders');
+  assert.equal(await displayed('#ordersTableBody'),await count('#statPendingOrders'));
+  assert.equal(await admin.locator(rowFor(old)).count(),1);
+  assert.equal(await admin.locator(rowFor(finished)).count(),0);
+  assert(await admin.locator('.order-status-select').evaluateAll(rows=>rows.every(row=>!['Delivered','Cancelled'].includes(row.value))));
+  await screen(admin,'Orders-pending');
+  await mobileReport(admin,'#ordersTab','Mobile-orders');
+  await admin.click('[data-orders-filter="all"]');
+  assert.equal(await displayed('#ordersTableBody'),all);
+  console.log('PASS today and pending filters handle older orders independently and clear to all');
+
+  await admin.click('[data-atab="meds"]');
+  const expiry=new Date(Date.now()+19800000).toISOString().slice(0,7);
+  for(const [id,value] of Object.entries({medName:'Sample prescription',medPack:'Strip',medMrp:'600',
+    medStock:'4',medCompany:'Example Labs',medBatch:'TEST02',medExpiry:expiry}))await enter(admin,id,value);
+  await admin.selectOption('#medCategory','prescription');
+  await admin.check('#publishTrade');
+  await enter(admin,'tradePrice','500');
+  await admin.click('#medSaveBtn');
+  await textSeen(admin,'#medTableBody','TEST02');
+  await admin.click('[data-atab="pay"]');
+  for(const card of ['#statLowStock','#statExpiring']){
+    assert.equal(await count(card),1);
+    await admin.click(card);
+    await textSeen(admin,'#medTableBody','TEST02');
+    assert.equal(await admin.locator('#medTableBody tr[data-id]').count(),1);
+    assert((await admin.textContent('#medTableBody')).includes(expiry));
+    if(card==='#statExpiring')await mobileReport(admin,'#medsTab','Mobile-expiry');
+    await admin.click('#statCount');
+    assert.equal(await admin.locator('#medTableBody tr[data-id]').count(),2);
+  }
+  await admin.selectOption('#catalogMode','wholesale_catalog');
+  assert(await admin.isHidden('#medRx'));
+  assert.equal(await admin.locator('#medTableBody .rx-tag').count(),0);
+  await admin.selectOption('#catalogMode','catalog');
+  assert.equal(await admin.locator('#medTableBody .rx-tag').count(),1);
+  console.log('PASS clickable expiry, low stock and all batches show the right details for each store');
+
+  await retail.goto(host+'retail.html');
+  const rx='.product-card[data-category="prescription"]';
+  await textSeen(retail,rx,'Rx required');
+  await retail.click(rx+' .add-btn');
+  await retail.click('#cartFabHeader');
+  assert(await retail.isVisible('#retailRx'));
+  assert(await retail.isDisabled('#placeOrderBtn'));
+  await retail.check('#rxConsent');
+  await retail.waitForSelector('#placeOrderBtn:enabled');
+  await submitOrder(retail);
+  await retail.click('#cartClose');
+  await buyer.goto(host+'wholesale.html');
+  await buyer.waitForSelector(rx);
+  assert.equal(await buyer.locator('.p-rx,#rxConsent').count(),0);
+  await buyer.locator(rx+' .bulk-count').fill('4');
+  await buyer.click(rx+' .add-btn');
+  await buyer.click('#cartFabHeader');
+  const id=await submitOrder(buyer,true);
+  await inspectQR(buyer,id,'2000.00');
+  console.log('PASS retail prescription acknowledgement and approved business order for the same batch');
+}
+async function inspectQR(page,id,total){
+  const href=await page.getAttribute('#ocActions .receipt-upi a','href');
+  const payload=new URL(href);
+  assert.equal(payload.protocol,'upi:');
+  assert.equal(payload.searchParams.get('tn'),id);
+  assert.equal(payload.searchParams.get('tr'),id);
+  assert.equal(payload.searchParams.get('am'),total);
+  assert.equal(payload.searchParams.get('pa'),'demo@upi');
+  await page.click('#ocActions [data-show-qr]');
+  await page.waitForSelector('.receipt-qr canvas',{state:'attached'});
+  const png=await page.locator('.receipt-qr canvas').evaluate(node=>node.toDataURL().split(',')[1]);
+  const {data,width,height}=require('pngjs').PNG.sync.read(Buffer.from(png,'base64'));
+  assert.equal(require('jsqr')(data,width,height)?.data,href);
+  await screen(page,'Payment-QR-'+total);
+  console.log('PASS decoded UPI QR matches saved order ID, amount and app link');
+}
+async function emailLink(page, email){
+  await page.waitForSelector('#checkEmail:enabled');
+  const result=await fetch('http://127.0.0.1:9099/emulator/v1/projects/'+projectId+'/oobCodes');
+  const link=(await result.json()).oobCodes.findLast(row=>row.email===email&&row.requestType==='VERIFY_EMAIL');
+  assert(link,'Expected a verification email in the emulator');
+  await page.evaluate(code=>firebase.auth().applyActionCode(code),link.oobCode);
+  await page.click('#checkEmail');
+}
+async function verifyRegistration(browser){
+  const page=await newPage(browser,375);
+  const sms=[];
+  page.on('request',r=>{if(/sendVerificationCode|signInWithPhoneNumber/.test(r.url()))sms.push(r.method())});
+  await page.goto(host+'login.html');
+  await page.waitForSelector('#submitBtn:enabled');
+  assert.equal(await page.locator('#phoneTab,#phoneForm,#otp').count(),0);
+  await page.click('#switchLink');
+  const email='new@example.test';
+  await enter(page,'email',email);
+  await enter(page,'password',password);
+  await page.click('#submitBtn');
+  await textSeen(page,'#message','Verification sent');
+  await page.click('#checkEmail');
+  await textSeen(page,'#message','still pending');
+  await page.goto(host+'retail.html#orders');
+  await page.waitForSelector('#checkEmail');
+  assert.equal(await page.locator('.product-card').count(),0);
+  await emailLink(page,email);
+  await page.waitForURL(host+'retail.html#orders');
+  await textSeen(page,'#myOrdersList','No orders yet');
+  const uid=(await auth.getUserByEmail(email)).uid;
+  await page.goto(host+'dashboard.html');
+  await textSeen(page,'#userEmail',email);
+  assert.equal(await page.evaluate(()=>firebase.auth().currentUser.phoneNumber),null);
+  console.log('PASS unverified accounts blocked, email link returns to My orders without phone verification');
+  await page.click('#logoutBtn');
+  await page.waitForSelector('#submitBtn:enabled');
+  await enter(page,'email',email);
+  await enter(page,'password',password);
+  await page.click('#submitBtn');
+  await textSeen(page,'#userEmail',email);
+  assert.equal(await page.evaluate(()=>firebase.auth().currentUser.uid),uid);
+  assert.deepEqual(sms,[]);
+  console.log('PASS verified customer login retains original UID without requesting SMS');
+  await page.context().close();
+}
+async function homePage(browser){
+  const home=await newPage(browser);
+  await home.goto(host+'index.html');
+  await home.waitForSelector('a[href="wholesale-access.html"]');
+  await home.locator('.hero img').evaluate(img=>img.decode());
+  for(const width of [1320,390,320]){
+    await home.setViewportSize({width,height:880});
+    assert(await home.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+    await photo(home,'Home-'+width);
+  }
+  await home.click('a[href="retail.html#orders"]');
+  await home.waitForURL(host+'login.html?next=retail#orders');
+  await home.waitForSelector('#submitBtn:enabled');
+  await photo(home,'Login-mobile');
+  console.log('PASS homepage and sign-in work on desktop and small screens, My orders keeps the requested destination');
+  await home.context().close();
+}
 async function run(){
   const buyerEmail='buyer@example.test',retailEmail='retail@example.test';
   for(const [uid,email] of [['shop',adminEmail],['buyer',buyerEmail],['retail',retailEmail]])
@@ -249,6 +442,8 @@ async function run(){
   const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined});
   const admin=await newPage(browser),buyer=await newPage(browser),retail=await newPage(browser,390);
   try{
+    await homePage(browser);
+    await verifyRegistration(browser);
     await admin.goto(host+'admin.html');
     await enter(admin,'adminEmail',adminEmail);
     await enter(admin,'passInput',password);
@@ -337,8 +532,16 @@ async function run(){
     await stockIs(300);
     assert.equal((await db.doc('orders/'+orderId).get()).data().stockApplied,false);
     console.log('PASS admin confirmation and cancellation adjust both catalogues');
+    const merged=await buyer.context().newPage();
+    merged.setDefaultTimeout(8000);
+    await merged.goto(host+'retail.html#orders');
+    await textSeen(merged,'#myOrdersList',orderId);
     await admin.click('[data-atab="dealers"]');
     await admin.click('[data-decision="revoked"]');
+    await textSeen(merged,'#myOrdersList','No orders yet');
+    assert.equal(await merged.locator('#myOrdersList article').count(),0);
+    await merged.close();
+    console.log('PASS private orders appear in approved My orders and disappear on revocation');
     await buyer.waitForURL(host+gate);
     await textSeen(buyer,'#message','inactive');
     await buyer.goto(host+'wholesale.html');
@@ -369,6 +572,7 @@ async function run(){
     await buyer.waitForSelector('#accountOption');
     console.log('PASS approved password login, order history and logout');
     await customerOrders(admin,retail,buyer,buyerEmail,orderId);
+    await checkFilters(admin,retail,buyer);
     await admin.click('#adminLogoutBtn');
     await admin.waitForSelector('#loginBox');
     console.log('PASS live revocation, repeat denial and admin sign-out');
@@ -405,7 +609,7 @@ async function run(){
     await popup.click('#sign-in');
     await google.waitForSelector('#accountMain');
     await textSeen(google,'#userEmail','provider@example.test');
-    assert.equal(await google.evaluate(async()=>(await firebase.auth().currentUser.getIdTokenResult()).signInProvider),'google.com');
+    assert(await google.evaluate(()=>firebase.auth().currentUser.providerData.some(p=>p.providerId==='google.com')));
     await google.goto(host+'retail.html');
     await google.waitForSelector('.product-card[data-price="50"]');
     await google.goto(host+'wholesale.html');
@@ -414,7 +618,7 @@ async function run(){
     console.log('PASS emulated Google popup, retail access and wholesale denial');
     assert.deepEqual(errors,[]);
   }catch(err){
-    for(const p of [admin,buyer,retail]){
+    for(const p of browser.contexts().flatMap(context=>context.pages())){
       const state=await p.evaluate(()=>Array.from(document.querySelectorAll('#adminDataStatus,#loginError,#message,#dealerStatus,.toast')).filter(e=>e.getClientRects().length).map(e=>e.textContent.trim().slice(0,160))).catch(()=>[]);
       console.error(new URL(p.url()).pathname,state);
     }

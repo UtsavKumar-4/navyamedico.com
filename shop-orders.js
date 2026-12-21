@@ -31,7 +31,16 @@ const ShopOrders = (() => {
     c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'})[c]);
   const validId = id => /^NM(?:[A-Za-z0-9]{20}|[0-9]{8})$/.test(id);
   const contact = '<a href="tel:+919199857464">Contact the shop</a>';
-  function receipt(o, uid, compact = false) {
+  const validVpa = v => typeof v === 'string' && v.length <= 100 && /^[A-Za-z0-9._-]+@[A-Za-z0-9.-]+$/.test(v);
+  function upiUrl(vpa, order, uid) {
+    if (!validVpa(vpa) || !validId(order.id) || !pendingUPI(order) || !canCancel(order,uid)
+        || !Number.isFinite(order.total) || order.total <= 0 || order.total > 10000000) return '';
+    // Share a single payload between the QR and mobile deep link.
+    const ref = encodeURIComponent(order.id);
+    return `upi://pay?pa=${encodeURIComponent(vpa)}&pn=Navya%20Medico&am=${order.total.toFixed(2)}&cu=INR&tn=${ref}&tr=${ref}`;
+  }
+  function receipt(o, uid, compact = false, vpa = '') {
+    const url = upiUrl(vpa,o,uid);
     const cancel = canCancel(o, uid) && validId(o.id);
     const items = Array.isArray(o.items) ? o.items.filter(it => it && typeof it === 'object') : [];
     const lines = items.map(it => `<li>${esc(it.name)} × ${esc(it.qty)}
@@ -49,12 +58,19 @@ const ShopOrders = (() => {
       <div class="order-when">${o.store === 'wholesale' ? 'Wholesale' : 'Retail'} · ${esc(dateText(o.createdAt))}</div>
       <ul>${lines}</ul>
       <div class="order-payment">${paymentText(o)}</div>
+      ${url ? `<div class="receipt-upi">
+        <p>Pay only once. Check the payee and amount in your app. If already paid, wait for the shop to confirm.</p>
+        <a href="${esc(url)}">Pay ₹${o.total.toFixed(2)} via UPI</a>
+        <button type="button" data-show-qr aria-expanded="false">Show QR</button>
+        <div class="receipt-qr" hidden></div>
+        <small>${esc(vpa)} · Note ${esc(o.id)}</small>
+      </div>` : ''}
       ${note ? `<div class="receipt-note">${note}</div>` : ''}
       ${cancel ? `<button type="button" data-cancel-order="${esc(o.id)}" data-method="${esc(o.payMethod)}">Cancel order</button>` : ''}
     </article>`;
   }
 
-  function customer({db, channel, getUser, isActive, serverTime, el, ask, notify}) {
+  function customer({db, channel, getUser, isActive, serverTime, el, ask, notify, getUpi = () => ''}) {
     const orders = db.collection('orders');
     const matches = (o, user) => o.userId === user.uid && o.store === channel;
     const waiting = 'Waiting for a secure connection…';
@@ -77,20 +93,68 @@ const ShopOrders = (() => {
       return state;
     }
 
+    function refreshPayments() {
+      for (const state of subscriptions.values()) if (state.current()) state.paint?.();
+    }
     function history() {
       const user = getUser();
       if (!isActive(user)) return;
       const panel = 'myOrdersList', box = el(panel), state = begin(panel, user);
+      const lists = new Map(), listeners = new Map();
+      let accessStop;
+      state.unsubscribe = () => {
+        accessStop?.();
+        for (const listener of listeners.values()) listener.stop();
+        listeners.clear();
+      };
+      state.paint = () => {
+        if (!lists.has(channel)) return;
+        const list = [...lists.values()].flat().sort((a,b) => (b.createdAt || 0) - (a.createdAt || 0));
+        box.innerHTML = list.length ? list.map(o => receipt(o,user.uid,false,getUpi())).join('') :
+          'No orders yet for this account.';
+      };
+      function subscribe(store) {
+        if (listeners.has(store)) return;
+        const sub = {};
+        listeners.set(store,sub);
+        const current = () => state.current() && listeners.get(store) === sub;
+        const hide = message => {
+          if (!current()) return;
+          lists.delete(store);
+          if (store === channel) box.textContent = message;
+          else state.paint();
+        };
+        sub.stop = orders.where('store','==',store).where('userId','==',user.uid).onSnapshot(
+          {includeMetadataChanges:true}, snap => {
+            if (!current()) return;
+            if (!fresh(snap)) { hide(waiting); return; }
+            lists.set(store,snap.docs.map(d => ({...d.data(), id:d.id}))
+              .filter(o => o.userId === user.uid && o.store === store));
+            state.paint();
+          }, () => hide('Could not load orders. Reopen My orders to retry.'));
+      }
+      state.includes = o => lists.get(o.store)?.some(row => row.id === o.id);
       box.textContent = 'Loading your orders…';
-      state.unsubscribe = orders.where('store','==',channel).where('userId','==',user.uid).onSnapshot(
-        {includeMetadataChanges:true}, snap => {
-          if (!state.current()) return;
-          if (!fresh(snap)) { box.textContent = waiting; return; }
-          const list = snap.docs.map(d => ({...d.data(), id:d.id})).filter(o => matches(o,user))
-            .sort((a,b) => (b.createdAt || 0) - (a.createdAt || 0));
-          box.innerHTML = list.length ? list.map(o => receipt(o,user.uid)).join('') :
-            'No ' + channel + ' orders yet for this account.';
-        }, () => { if (state.current()) box.textContent = 'Could not load orders. Reopen My orders to retry.'; });
+      subscribe(channel);
+      // Only an approved password session may merge private orders into My orders.
+      if (channel !== 'retail') return;
+      function revoke() {
+        if (!state.current()) return;
+        const privateSub = listeners.get('wholesale');
+        listeners.delete('wholesale');
+        privateSub?.stop();
+        if (lists.delete('wholesale')) state.paint();
+      }
+      user.getIdTokenResult().then(token => {
+        if (!state.current() || token.signInProvider !== 'password') return;
+        accessStop = db.collection('wholesale_access').doc(user.uid).onSnapshot(
+          {includeMetadataChanges:true}, snap => {
+            if (!state.current()) return;
+            const a = fresh(snap) && snap.exists && snap.data();
+            if (a?.approved === true && a.email === user.email) subscribe('wholesale');
+            else revoke();
+          }, revoke);
+      }).catch(revoke);
     }
 
     async function watch(panel, value) {
@@ -101,7 +165,7 @@ const ShopOrders = (() => {
       box.style.display = 'block';
       if (!validId(id)) { box.textContent = 'Enter a valid order ID.'; return; }
       const ref = orders.doc(id);
-      const failed = () => { if (state.current()) box.textContent = unavailable; };
+      const failed = () => { if (state.current()) { state.paint = null; box.textContent = unavailable; } };
       box.textContent = 'Checking order…';
       try {
         // Only subscribe to a typed tracking ID after checking the owner and store.
@@ -112,10 +176,12 @@ const ShopOrders = (() => {
         }
         state.unsubscribe = ref.onSnapshot({includeMetadataChanges:true}, doc => {
           if (!state.current()) return;
+          state.paint = null;
           if (!fresh(doc)) { box.textContent = waiting; return; }
           if (!doc.exists || !matches(doc.data(), user)) { box.textContent = noOrder; return; }
           const o = {...doc.data(), id};
-          box.innerHTML = receipt(o, user.uid, compact);
+          state.paint = () => { box.innerHTML = receipt(o, user.uid, compact, getUpi()); };
+          state.paint();
           if (compact) {
             el('ocTitle').textContent = o.status === 'Placed' ? 'Order placed!' :
               o.status === 'Cancelled' ? 'Order cancelled' : 'Order update';
@@ -159,7 +225,9 @@ const ShopOrders = (() => {
       try {
         await db.runTransaction(async tx => {
           const ref = orders.doc(id), doc = await tx.get(ref);
-          if (!state.current() || !doc.exists || !matches(doc.data(),user) || !canCancel(doc.data(),user.uid))
+          const order = doc.exists && {...doc.data(), id};
+          if (!state.current() || !order || !(state.includes ? state.includes(order) : matches(order,user))
+              || !canCancel(order,user.uid))
             throw Error('Order or session changed');
           tx.update(ref, {status:'Cancelled', cancelledBy:'customer', cancelledAt:serverTime()});
         });
@@ -171,10 +239,28 @@ const ShopOrders = (() => {
         if (state.current()) button.disabled = false;
       }
     }
-    for (const panel of ['ocActions','trackResult','myOrdersList']) el(panel).addEventListener('click',cancel);
-    return {history, watch, stop, place};
+    function showQr(event) {
+      const button = event.target.closest('[data-show-qr]');
+      if (!button) return cancel(event);
+      const state = subscriptions.get(event.currentTarget.id);
+      if (!state?.current()) return;
+      const container = button.parentElement, box = container.querySelector('.receipt-qr');
+      box.hidden = !box.hidden;
+      button.setAttribute('aria-expanded',String(!box.hidden));
+      button.textContent = box.hidden ? 'Show QR' : 'Hide QR';
+      box.textContent = '';
+      if (box.hidden) return;
+      try {
+        const payload = container.querySelector('a').getAttribute('href');
+        new QRCode(box,{text:payload,width:232,height:232,correctLevel:QRCode.CorrectLevel.M});
+      } catch {
+        box.textContent = 'QR unavailable. Use the UPI link or contact the shop.';
+      }
+    }
+    for (const panel of ['ocActions','trackResult','myOrdersList']) el(panel)?.addEventListener('click',showQr);
+    return {history, watch, stop, place, refreshPayments};
   }
 
-  return {customer, paid, canCancel, canConfirmPayment, paymentText, dateText, receipt};
+  return {customer, validVpa, upiUrl, paid, canCancel, canConfirmPayment, paymentText, dateText, receipt};
 })();
 if (typeof module !== 'undefined') module.exports = ShopOrders;

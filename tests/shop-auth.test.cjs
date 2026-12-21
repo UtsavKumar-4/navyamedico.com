@@ -37,7 +37,7 @@ function fixture(file){
   const db={collection:ref,runTransaction:async fn=>fn({
     get:async()=>({exists:true,data:()=>({value:serverRows})}), set:(r,v)=>r.set(v)
   })};
-  const context=vm.createContext({document,ShopOrders:require('../shop-orders.js'),ShopStock:require("../shop-stock.js"),location,window:{location},firebase:{initializeApp(){},auth:()=>auth,firestore:()=>db},
+  const context=vm.createContext({ShopAccess:require("../shop-access.js"),document,ShopOrders:require('../shop-orders.js'),ShopStock:require("../shop-stock.js"),location,window:{location},firebase:{initializeApp(){},auth:()=>auth,firestore:()=>db},
     console:{error(){}},localStorage:{removeItem(){}},setTimeout:()=>0,clearTimeout(){}});
   for(const [,script] of html.matchAll(/<script>([\s\S]*?)<\/script>/g))vm.runInContext(script,context);
   function emit(u){auth.currentUser=u;return observer(u);}
@@ -91,12 +91,20 @@ for(const file of ['retail.html','wholesale.html']){
   });
   test(file+' denies foreign order rendering and stale catalog writes',async()=>{
     const f=fixture(file);await f.emit(user);f.ready();
-    f.el('trackOrderId').value=orderId;
-    f.setResponse({exists:true,data:()=>({userId:'bob',items:[],total:500})});
-    // Handler starts async lookup; allow promise continuation.
-    f.click('trackLookupBtn');await new Promise(r=>setImmediate(r));
-    assert.match(f.el('trackResult').innerHTML,/No order found/);
-    assert.equal(f.reads[0].opts.source,'server');
+    if(file==='retail.html'){
+      assert.equal(f.el('trackOpenBtn'),undefined);
+      assert.equal(f.el('trackResult'),undefined);
+      f.click('ocOrdersBtn');
+      f.active().find(x=>x.key==='orders').next({metadata:{},docs:[{id:orderId,data:()=>({userId:'bob',store:'retail',total:500})}]});
+      assert.doesNotMatch(f.el('myOrdersList').innerHTML,/₹500/);
+    }else{
+      f.el('trackOrderId').value=orderId;
+      f.setResponse({exists:true,data:()=>({userId:'bob',items:[],total:500})});
+      // Handler starts async lookup; allow promise continuation.
+      f.click('trackLookupBtn');await new Promise(r=>setImmediate(r));
+      assert.match(f.el('trackResult').innerHTML,/No order found/);
+      assert.equal(f.reads[0].opts.source,'server');
+    }
     f.active().find(x=>(x.key.endsWith('/catalog')||x.key.endsWith('/wholesale_catalog'))).next(f.snapshot([{id:'p1',name:'Sample',category:'otc',mrp:3000,stock:10}]));
     f.el('custPhone').value='9999999999';
     await f.click('placeOrderBtn');assert.equal(f.writes.length,0);
@@ -162,7 +170,7 @@ for(const file of ['retail.html','wholesale.html']) {
     f.click('accountCloseBtn');
     history.next({metadata:{},docs});assert.equal(html(),'');assert(history.closed);
   });
-  test(file+' only follows an owned order in this store and clears tracking on close',async()=>{
+  if(file==='wholesale.html')test(file+' only follows an owned order in this store and clears tracking on close',async()=>{
     const f=fixture(file);await f.emit(user);f.ready();
     f.el('trackOrderId').value=orderId;
     const data={userId:'alice',store:file.split('.')[0],items:[],status:'Placed',total:2000,
@@ -194,3 +202,49 @@ for(const file of ['retail.html','wholesale.html']) {
     assert.equal(f.el('placeOrderBtn').disabled,false);
   });
 }
+
+test('incomplete or inconsistent identity never starts a storefront subscription',async()=>{
+  for(const file of ['retail.html','wholesale.html']){
+    const f=fixture(file);
+    for(const patch of [
+      {emailVerified:false},
+      {getIdTokenResult:async()=>({signInProvider:'phone',claims:{email:user.email,email_verified:true}})},
+      {getIdTokenResult:async()=>({signInProvider:'password',claims:{email:'other@example.com',email_verified:true}})},
+      {getIdTokenResult:async()=>{throw Error('offline')}}
+    ]){
+      await f.emit({...user,...patch});
+      assert.equal(f.body.style.visibility,'hidden');
+      assert.equal(f.active().length,0);
+    }
+  }
+});
+
+test('UPI references use saved order IDs and reject malformed, paid, cancelled and foreign receipts',()=>{
+  const S=require('../shop-orders.js');
+  const o={id:orderId,userId:'alice',store:'retail',total:522.35,payMethod:'upi',
+    paymentStatus:'Pending online payment',status:'Placed'};
+  const link=new URL(S.upiUrl('shop@upi',o,user.uid));
+  for(const [key,value] of Object.entries({tn:orderId,tr:orderId,am:'522.35',cu:'INR',pa:'shop@upi'}))
+    assert.equal(link.searchParams.get(key),value);
+  for(const patch of [{userId:'bob'},{status:'Confirmed'},{status:'Cancelled'},{total:-1},
+    {total:Infinity},{id:'NM&pa=other@upi'},{paymentStatus:'Paid'},{payMethod:'cod'}]){
+    assert.equal(S.upiUrl('shop@upi',{...o,...patch},user.uid),'');
+  }
+  assert.equal(S.upiUrl('shop@upi&am=1',o,user.uid),'');
+  assert(!S.receipt(o,user.uid,false,'').includes('upi://'));
+});
+
+test('a restored pending UPI receipt loses its link when settings or the live order become stale',async()=>{
+  const f=fixture('retail.html'); await f.emit(user); f.ready(); f.click('loginOpenBtn');
+  const history=f.active().find(x=>x.key==='orders');
+  const settings=f.active().find(x=>x.key.endsWith('/settings'));
+  const order={userId:'alice',store:'retail',total:500,payMethod:'upi',paymentStatus:'Pending online payment',status:'Placed'};
+  const snap={metadata:{},docs:[{id:orderId,data:()=>order}]};
+  const shown=()=>f.el('myOrdersList').innerHTML.includes('upi://pay');
+  history.next(snap);assert(shown());
+  settings.next(f.snapshot({upiId:'test@upi'},true));assert(!shown());
+  settings.next(f.snapshot({upiId:'test@upi'}));assert(shown());
+  history.next({...snap,metadata:{fromCache:true}});assert(!shown());
+  settings.next(f.snapshot({upiId:'test@upi'}));assert(!shown());
+  f.click('accountCloseBtn');history.next(snap);assert(!shown());
+});

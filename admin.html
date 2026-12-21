@@ -47,6 +47,7 @@
   header .links{display:flex;gap:16px;font-size:13px;}
   header .links a{color:#DCEAE0;text-decoration:underline;}
 
+  .wrap:has(.admin-tab.active[data-atab="orders"]){max-width:1260px}
   .wrap{max-width:900px;margin:0 auto;padding:28px 20px 80px;}
 
   /* login */
@@ -81,10 +82,16 @@
   .save-btn:hover{background:var(--pine-light);}
   .cancel-btn{background:var(--ink-soft);color:#fff;border:none;padding:11px 22px;border-radius:100px;font-weight:600;font-size:13.5px;cursor:pointer;margin-left:8px;display:none;}
 
-  #ordersTab .panel,.panel:has(#medTableBody){overflow-x:auto}
+  [hidden]{display:none!important}
+  #ordersTab .panel,#payTab .panel,.panel:has(#medTableBody){overflow-x:auto}
+  #payTab table{min-width:700px}
+  .credit-time{margin:8px 0}
+  .credit-time input{display:block;max-width:186px;border:1px solid var(--foil-line);border-radius:6px;font:inherit;padding:5px;color:var(--ink);background:var(--white)}
+  .credit-time summary{cursor:pointer;font-size:12px;text-decoration:underline}
+  .credit-time label{margin-top:5px}
   td{overflow-wrap:anywhere;min-width:62px}
   td .delivery{white-space:pre-line;overflow-wrap:anywhere;min-width:110px}
-  #ordersTab table{min-width:750px}
+  #ordersTab table{min-width:990px}
   #medsTab table{min-width:700px}
   table{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:20px;}
   th{text-align:left;color:var(--ink-soft);font-weight:500;font-size:11px;text-transform:uppercase;letter-spacing:0.03em;padding:6px 8px;border-bottom:1px solid var(--foil-line);}
@@ -93,11 +100,17 @@
   .row-actions button{background:none;border:none;cursor:pointer;font-size:13px;margin-right:8px;color:var(--pine-light);}
   .row-actions button.danger{color:var(--amber-deep);}
   .order-status-select{padding:5px 8px;border-radius:7px;border:1px solid var(--foil-line);font-size:12px;background:var(--paper);}
-  .store-tag{font-size:10px;text-transform:uppercase;padding:2px 7px;border-radius:6px;background:var(--foil);color:var(--pine);}
+  .store-tag{white-space:nowrap;font-size:10px;text-transform:uppercase;padding:2px 7px;border-radius:6px;background:var(--foil);color:var(--pine);}
   .store-tag.wholesale{background:#FBF1E2;color:var(--amber-deep);}
 
   .stat-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:20px;}
   .stat-card{background:var(--white);border:1px solid var(--foil-line);border-radius:12px;padding:18px;}
+  button.stat-card .num::after{content:'↗';float:right;font:16px/1.8 Inter,sans-serif;color:var(--pine-light)}
+  button.stat-card{text-align:left;cursor:pointer;font:inherit;color:inherit}
+  button.stat-card:hover,button.stat-card[aria-pressed=true]{background:#e5efe6;border-color:var(--pine)}
+  .stat-card span{display:block}
+  .report-heading{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:10px}
+  .report-heading button{border:0;color:var(--pine);background:none;text-decoration:underline;cursor:pointer;font-weight:600}
   .stat-card .num{font-family:'Fraunces',serif;font-size:26px;color:var(--pine);}
   .stat-card .label{font-size:12px;color:var(--ink-soft);margin-top:4px;}
 
@@ -109,6 +122,16 @@
   .toast.show{opacity:1;transform:translateY(0);}
   .toast.error{background:var(--amber-deep);}
 
+  @media(max-width:820px){
+    #adminIdentity{overflow-wrap:anywhere}
+    #medsTab table,#ordersTab table,#payTab table,tbody,tr,td{display:block;min-width:0}
+    thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+    tr{padding:12px 0;border-top:1px solid var(--foil-line)}
+    td[data-label]{position:relative;padding:5px 0 5px 96px;border:none;max-width:none!important;min-width:0}
+    td[data-label]::before{content:attr(data-label);position:absolute;left:0;top:6px;color:var(--ink-soft);font:500 11px/1.5 Inter,sans-serif}
+    .credit-time input,.order-status-select{width:100%;min-width:0}
+    td .delivery{min-width:0}.row-actions button{padding-block:8px}
+  }
   @media (max-width:640px){
     .row2,.row3{grid-template-columns:1fr;}
     .stat-cards{grid-template-columns:1fr;}
@@ -126,9 +149,9 @@
   summary{cursor:pointer;font-weight:600}#adminIdentity{overflow-wrap:anywhere;min-width:0}
   @media(max-width:640px){.panel{padding:16px}.wrap{padding-inline:12px}.admin-tab{padding:8px 12px}.admin-tabs{gap:6px}.stat-cards{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.stat-card{padding:10px;overflow-wrap:anywhere}.stat-card .num{font-size:20px}}
 </style>
-<script src="shop-stock.js"></script>
-<script src="shop-orders.js"></script>
-<link rel="stylesheet" href="shop-orders.css">
+<script src="shop-stock.js?v=orders2"></script>
+<script src="shop-orders.js?v=orders2"></script>
+<link rel="stylesheet" href="shop-orders.css?v=orders2">
 </head>
 <body>
 
@@ -173,9 +196,9 @@
     <p id="adminDataStatus" role="status" aria-live="polite"></p>
 
     <div class="stat-cards">
-      <div class="stat-card"><div class="num" id="statCount">0</div><div class="label">Medicines listed</div></div>
-      <div class="stat-card"><div class="num" id="statLowStock">0</div><div class="label">Low / no stock (&lt; 5)</div></div>
-      <div class="stat-card"><div class="num" id="statExpiring">0</div><div class="label">Expiring within 60 days</div></div>
+      <button type="button" class="stat-card" data-stock-filter="all"><span class="num" id="statCount">0</span><span class="label">Medicines listed</span></button>
+      <button type="button" class="stat-card" data-stock-filter="low"><span class="num" id="statLowStock">0</span><span class="label">Low / no stock (&lt; 5)</span></button>
+      <button type="button" class="stat-card" data-stock-filter="expiry"><span class="num" id="statExpiring">0</span><span class="label">Expired / due in 60 days</span></button>
     </div>
 
     <div class="admin-tabs">
@@ -262,7 +285,7 @@
             <div><label for="medExpiry">Expiry (month/year)</label><input type="month" id="medExpiry"></div>
           </div>
 
-          <div class="row2" style="margin-bottom:14px;">
+          <div id="rxFields" class="row2" style="margin-bottom:14px;">
             <div style="display:flex;align-items:center;gap:8px;">
               <input type="checkbox" id="medRx" style="width:auto;margin:0;"> <label for="medRx" style="margin:0;">Rx required</label>
             </div>
@@ -274,7 +297,7 @@
       </div>
 
       <div class="panel">
-        <h3>Catalogue</h3>
+        <div class="report-heading"><h3 id="batchHeading" tabindex="-1">Catalogue</h3><button type="button" data-stock-filter="all">All batches</button></div>
         <p style="font-size:12px;color:var(--ink-soft);">Same medicine name can be listed more than once with a different batch number / expiry / stock — each row is its own batch.</p>
         <table>
           <thead><tr><th>Name</th><th>Type</th><th>MRP</th><th>Disc.</th><th>Price</th><th>Stock</th><th>Batch</th><th>Expiry</th><th></th></tr></thead>
@@ -285,13 +308,13 @@
 
     <div id="ordersTab" style="display:none;">
       <div class="stat-cards" id="salesStatCards">
-        <div class="stat-card"><div class="num" id="statTodayOrders">0</div><div class="label">Orders today</div></div>
-        <div class="stat-card"><div class="num" id="statTodaySales">₹0</div><div class="label">Requested value today (not revenue)</div></div>
-        <div class="stat-card"><div class="num" id="statPendingOrders">0</div><div class="label">Pending / not delivered</div></div>
+        <button type="button" class="stat-card" data-orders-filter="today"><span class="num" id="statTodayOrders">0</span><span class="label">Orders today</span></button>
+        <button type="button" class="stat-card" data-orders-filter="value"><span class="num" id="statTodaySales">₹0</span><span class="label">Today’s requests · excl. cancelled</span></button>
+        <button type="button" class="stat-card" data-orders-filter="pending"><span class="num" id="statPendingOrders">0</span><span class="label">Pending / not delivered</span></button>
       </div>
       <div class="panel">
-        <h3>All orders</h3>
-        <p style="font-size:12px;color:var(--ink-soft);">Check prices, stock and prescriptions. For UPI, match the full credit in your bank or UPI app before choosing Confirm payment. Confirming the order then deducts stock. Cancellation restores allocated stock. Handle refunds separately.</p>
+        <div class="report-heading"><h3 id="orderHeading" tabindex="-1">All orders</h3><button type="button" data-orders-filter="all">All orders</button></div>
+        <p style="font-size:12px;color:var(--ink-soft);">Check prices, stock, retail prescriptions and wholesale credentials. For UPI, match the full credit in your bank or UPI app before choosing Confirm payment. Confirming the order then deducts stock. Cancellation restores allocated stock. Handle refunds separately.</p>
         <table>
           <thead><tr><th>Order ID</th><th>Store</th><th>Customer</th><th>Items</th><th>Total</th><th>Payment</th><th>Status</th><th>Placed</th></tr></thead>
           <tbody id="ordersTableBody"></tbody>
@@ -300,12 +323,20 @@
     </div>
 
     <div id="payTab" style="display:none;">
+      <div class="panel">
+        <div class="report-heading"><h3>Confirmed UPI payments</h3><strong id="paidTotal"></strong></div>
+        <p class="helper">Gross receipts before refunds. Bank time comes from the statement you enter. Confirmation time is recorded by the server. Both are in IST.</p>
+        <table>
+          <thead><tr><th>Order ID</th><th>Amount</th><th>Bank credit</th><th>Confirmed</th><th>Store</th><th>Order status</th></tr></thead>
+          <tbody id="paymentsBody"></tbody>
+        </table>
+      </div>
       <div class="panel admin-body">
         <h3>UPI payment</h3>
         <label for="upiIdInput">Shop UPI ID (VPA)</label>
         <input type="text" id="upiIdInput" placeholder="e.g. navyamedico@okicici">
         <button class="save-btn" id="saveUpiBtn">Save UPI ID</button>
-        <p style="font-size:12px;color:var(--ink-soft);margin-top:14px;">Once saved, customers on retail.html and wholesale.html see a "Pay via UPI" button and QR code in their cart with the order amount pre-filled.</p>
+        <p style="font-size:12px;color:var(--ink-soft);margin-top:14px;">Customers get the UPI link and QR after the order is saved. Both include the order ID and amount.</p>
       </div>
     </div>
 
@@ -371,6 +402,7 @@
   const canEditStock=()=>stores.every(canManage)&&canManage('orders')&&!stores.some(k=>saving.has(k));
   let editingVersions=null;
   function updateTradeFields(){
+    el('rxFields').hidden=catalogMode!=='catalog';
     el('linkedFields').hidden=catalogMode!=='catalog';
     el('tradePriceBox').hidden=!el('publishTrade').checked;
     el('tradePrice').required=el('publishTrade').checked&&catalogMode==='catalog';
@@ -414,7 +446,7 @@
 
   document.getElementById('catalogMode').addEventListener('change', e=>{
     if(!['catalog','wholesale_catalog'].includes(e.target.value))return;
-    catalogMode=e.target.value;catalog=catalogues[catalogMode];
+    stockFilter='all';catalogMode=e.target.value;catalog=catalogues[catalogMode];
     resetForm();renderTable();renderStats();updateControls();
   });
   const enquiries=new Map(),decisions=new Map();
@@ -496,38 +528,62 @@
 
   let settings = { upiId:'' };
 
+  let stockFilter='all', orderFilter='all';
+  const stockTitles={all:'Catalogue',low:'Low / out of stock',expiry:'Expired or due in 60 days'};
+  const orderTitles={all:'All orders',today:'Orders today (IST)',value:'Today’s requests excluding cancellations',pending:'Pending orders'};
+  function markSelection(scope, value){
+    document.querySelectorAll(`[data-${scope}-filter]`).forEach(b=>{
+      b.setAttribute('aria-pressed',String(b.dataset[scope+'Filter']===value));
+    });
+  }
+  document.querySelectorAll('[data-stock-filter]').forEach(b=>b.addEventListener('click',()=>{
+    stockFilter=b.dataset.stockFilter;
+    document.querySelector('[data-atab="meds"]').click();
+    renderTable();
+    el('batchHeading').focus();
+    el('batchHeading').scrollIntoView({block:'center'});
+  }));
+  document.querySelectorAll('[data-orders-filter]').forEach(b=>b.addEventListener('click',()=>{
+    orderFilter=b.dataset.ordersFilter;
+    renderSalesStats();renderOrders();updateControls();
+    el('orderHeading').focus();
+  }));
+  function batches(filter){
+    if(filter==='low')return catalog.filter(p=>(Number(p.stock)||0)<5);
+    if(filter==='expiry')return catalog.filter(p=>ShopStock.expiryDays(p.expiry)<=60)
+      .sort((a,b)=>a.expiry.localeCompare(b.expiry));
+    return catalog;
+  }
   function renderStats(){
-    document.getElementById('statCount').textContent = catalog.length;
-    document.getElementById('statLowStock').textContent = catalog.filter(p => (Number(p.stock) || 0) < 5).length;
-    const now = new Date();
-    const in60 = new Date(now.getTime() + 60*24*60*60*1000);
-    document.getElementById('statExpiring').textContent = catalog.filter(p => {
-      if(!p.expiry) return false;
-      const exp = new Date(p.expiry + '-01');
-      return exp <= in60;
-    }).length;
+    el('statCount').textContent = catalog.length;
+    el('statLowStock').textContent = batches('low').length;
+    el('statExpiring').textContent = batches('expiry').length;
+    markSelection('stock',stockFilter);
   }
 
   function renderTable(){
     const tbody = document.getElementById('medTableBody');
-    if(catalog.length === 0){
-      tbody.innerHTML = '<tr><td colspan="9" style="color:var(--ink-soft);">No medicines added yet.</td></tr>';
+    const visible=batches(stockFilter);
+    markSelection('stock',stockFilter);
+    el('batchHeading').textContent=stockTitles[stockFilter]+' · '+(catalogMode==='catalog'?'Retail':'Wholesale')+' ('+visible.length+')';
+    if(!visible.length){
+      tbody.innerHTML = '<tr><td colspan="9" style="color:var(--ink-soft);">No matching batches.</td></tr>';
       return;
     }
-    tbody.innerHTML = catalog.map(p => {
+    tbody.innerHTML = visible.map(p => {
       const price = finalPrice(p);
       const stock = Number(p.stock) || 0;
       const stockColor = stock < 5 ? 'color:var(--amber-deep);font-weight:600;' : '';
       return `<tr data-id="${escapeHtml(p.id)}">
-        <td>${escapeHtml(p.name)}${p.rx ? '<span class="rx-tag">Rx</span>' : ''}<br><span style="color:var(--ink-soft);">${escapeHtml(p.pack || '')}${p.company ? ' · ' + escapeHtml(p.company) : ''}</span></td>
-        <td>${p.type === 'ethical' ? 'Ethical' : 'Generic'}</td>
-        <td>₹${escapeHtml(p.mrp)}</td>
-        <td>${escapeHtml(p.discount || 0)}%</td>
-        <td>₹${price}</td>
-        <td style="${stockColor}">${stock === 0 ? '0 · Out of stock' : stock}</td>
-        <td>${escapeHtml(p.batch || '—')}</td>
-        <td>${escapeHtml(p.expiry || '—')}</td>
-        <td class="row-actions">
+        <td data-label="Medicine">${escapeHtml(p.name)}${catalogMode==='catalog' && ShopStock.needsRx(p) ? '<span class="rx-tag">Rx</span>' : ''}<br><span style="color:var(--ink-soft);">${escapeHtml(p.pack || '')}${p.company ? ' · ' + escapeHtml(p.company) : ''}</span></td>
+        <td data-label="Type">${p.type === 'ethical' ? 'Ethical' : 'Generic'}</td>
+        <td data-label="MRP">₹${escapeHtml(p.mrp)}</td>
+        <td data-label="Discount">${escapeHtml(p.discount || 0)}%</td>
+        <td data-label="Price">₹${price}</td>
+        <td data-label="Stock" style="${stockColor}">${stock === 0 ? '0 · Out of stock' : stock}</td>
+        <td data-label="Batch">${escapeHtml(p.batch || '—')}</td>
+        <td data-label="Expiry">${escapeHtml(p.expiry || '—')}${ShopStock.expiryDays(p.expiry)<0?' · Expired':''}</td>
+        <td data-label="Actions" class="row-actions">
           ${p.linkedRetail?'Shared · edit in Retail':'<button class="e-edit">Edit</button> <button class="e-delete danger" data-confirm="0">Delete</button>'}
         </td>
       </tr>`;
@@ -608,7 +664,7 @@
       expiry: document.getElementById('medExpiry').value,
       rx: document.getElementById('medRx').checked
     };
-    if(entry.category === 'prescription') entry.rx = true;
+    entry.rx = catalogMode==='catalog' && ShopStock.needsRx(entry);
     if(finalPrice(entry)<=0 || !entry.name || entry.name.length > 240 || entry.pack.length > 240 || !Number.isFinite(entry.mrp) || entry.mrp <= 0 || entry.mrp > 10000000 || !Number.isFinite(entry.discount) || entry.discount < 0 || entry.discount > 100 || !Number.isInteger(entry.stock) || entry.stock < 0 || entry.stock > 10000000){
       showToast('Enter valid medicine details, price, discount and whole-number stock.', true);
       return;
@@ -633,6 +689,7 @@
   document.getElementById('saveUpiBtn').addEventListener('click', async () => {
     if(!canManage('settings')) return;
     const upiId = document.getElementById('upiIdInput').value.trim();
+    if(upiId && !ShopOrders.validVpa(upiId)){showToast('Check the UPI ID.',true);return;}
     const ok = await saveShared('settings', {...settings, upiId});
     if(canManage('settings')) showToast(ok ? 'UPI ID saved.' : 'Could not save — please try again.', !ok);
   });
@@ -641,29 +698,56 @@
   let orders = [];
   const ORDER_STATUSES = ['Placed', 'Confirmed', 'Packed', 'Out for Delivery', 'Delivered', 'Cancelled'];
 
-  function isSameDay(ts, ref){
-    const a = new Date(ts), b = ref;
-    return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+  const dayIST = ms => Math.floor((ms+19800000)/86400000);
+  function filteredOrders(filter){
+    const today=dayIST(Date.now());
+    if(filter==='today')return orders.filter(o=>dayIST(o.createdAt)===today);
+    if(filter==='value')return orders.filter(o=>dayIST(o.createdAt)===today && o.status!=='Cancelled');
+    if(filter==='pending')return orders.filter(o=>ORDER_STATUSES.includes(o.status)&&!['Delivered','Cancelled'].includes(o.status));
+    return orders;
   }
-
+  const totalOf = list => list.reduce((sum,o)=>sum+Math.round((Number(o.total)||0)*100),0)/100;
   function renderSalesStats(){
-    const today = new Date();
-    const todays = orders.filter(o => isSameDay(o.createdAt, today));
-    const todaysSales = todays.filter(o=>o.status !== "Cancelled").reduce((sum, o) => sum + Math.round((Number(o.total) || 0)*100), 0)/100;
-    const pending = orders.filter(o => o.status && o.status !== 'Delivered' && o.status !== 'Cancelled').length;
-    document.getElementById('statTodayOrders').textContent = todays.length;
-    document.getElementById('statTodaySales').textContent = '₹' + todaysSales;
-    document.getElementById('statPendingOrders').textContent = pending;
+    const todays=filteredOrders('today');
+    el('statTodayOrders').textContent=todays.length;
+    el('statTodaySales').textContent='₹'+totalOf(filteredOrders('value'));
+    el('statPendingOrders').textContent=filteredOrders('pending').length;
+    markSelection('orders',orderFilter);
+  }
+  function renderPayments(){
+    const time=o=>o.paymentConfirmedAt?.toMillis?.() ?? 0;
+    const confirmed=orders.filter(o=>ShopOrders.paid(o)&&time(o)>0&&Number.isFinite(o.total)&&o.total>0);
+    confirmed.sort((a,b)=>time(b)-time(a));
+    el('paidTotal').textContent=`${confirmed.length} payment${confirmed.length===1?'':'s'} · ₹${totalOf(confirmed).toFixed(2)}`;
+    el('paymentsBody').innerHTML=confirmed.map(o=>`<tr>
+      <td data-label="Order ID" class="mono">${escapeHtml(o.id)}</td><td data-label="Amount">₹${o.total.toFixed(2)}</td>
+      <td data-label="Bank credit">${o.paymentReceivedAt?.toMillis?.()?ShopOrders.dateText(o.paymentReceivedAt):'—'}</td>
+      <td data-label="Confirmed">${ShopOrders.dateText(time(o))}</td>
+      <td data-label="Store">${escapeHtml(o.store)}</td><td data-label="Status">${escapeHtml(o.status)}
+        ${o.status==='Cancelled'?'<small class="refund-note">Review refund</small>':''}</td></tr>`).join('')
+      || '<tr><td colspan="6">No confirmed UPI payments yet.</td></tr>';
   }
 
+  const creditTimes = new Map();
+  document.getElementById('ordersTableBody').addEventListener('input',event=>{
+    if(!event.target.matches('[data-credit-time]'))return;
+    const id=event.target.closest('tr').dataset.orderId;
+    if(event.target.value)creditTimes.set(id,event.target.value);
+    else creditTimes.delete(id);
+  });
   function paymentCell(o){
     const confirmed = ShopOrders.paid(o);
     const when = confirmed && o.paymentConfirmedAt ? ShopOrders.dateText(o.paymentConfirmedAt) : '';
     const review = o.payMethod === 'upi' && o.status === 'Cancelled';
-    return `<td class="order-payment-cell">
+    return `<td data-label="Payment" class="order-payment-cell">
       ${ShopOrders.paymentText(o)}
       ${when ? `<small>${escapeHtml(when)}</small>` : ''}
-      ${ShopOrders.canConfirmPayment(o) ? '<button type="button" data-confirm-payment>Confirm payment</button>' : ''}
+      ${ShopOrders.canConfirmPayment(o) ? `<details class="credit-time" ${creditTimes.has(o.id)?'open':''}>
+        <summary>Bank time (optional)</summary>
+        <label>Credit date and time (IST)
+          <input type="datetime-local" data-credit-time value="${escapeHtml(creditTimes.get(o.id)||'')}">
+        </label></details>
+        <button type="button" data-confirm-payment>Confirm payment</button>` : ''}
       ${review ? `<small class="refund-note">${confirmed ? 'Check manual refund' : 'Check for any credit before closing'}</small>` : ''}
     </td>`;
   }
@@ -675,26 +759,28 @@
 
   function renderOrders(){
     const tbody = document.getElementById('ordersTableBody');
-    if(orders.length === 0){
-      tbody.innerHTML = '<tr><td colspan="8" style="color:var(--ink-soft);">No orders placed yet.</td></tr>';
+    const visible=filteredOrders(orderFilter);
+    el('orderHeading').textContent=orderTitles[orderFilter]+' ('+visible.length+')';
+    if(!visible.length){
+      tbody.innerHTML = '<tr><td colspan="8" style="color:var(--ink-soft);">No matching orders.</td></tr>';
       return;
     }
-    tbody.innerHTML = orders.map(o => {
+    tbody.innerHTML = visible.map(o => {
       const itemsSummary = (Array.isArray(o.items) ? o.items.filter(it => it && typeof it === 'object') : []).map(it => `${escapeHtml(it.name)} × ${escapeHtml(it.qty)}<br><small>${escapeHtml(it.pack)} · ₹${escapeHtml(it.price??'—')} each</small>`).join('<br>');
       const statusOptions = [o.status,...orderActions(o)].filter(s=>ORDER_STATUSES.includes(s)).map(s => `<option value="${s}" ${o.status === s ? 'selected' : ''}>${s}</option>`).join('');
       const placedDate = o.createdAt ? ShopOrders.dateText(o.createdAt) : '—';
       return `<tr data-order-id="${escapeHtml(o.id)}">
-        <td class="mono">${escapeHtml(o.id)}</td>
-        <td><span class="store-tag ${o.store === 'wholesale' ? 'wholesale' : ''}">${escapeHtml(o.store || '—')}</span></td>
-        <td>${escapeHtml(o.name || '')}<br><span style="color:var(--ink-soft);">${escapeHtml(o.phone || '')}</span>
+        <td data-label="Order ID" class="mono">${escapeHtml(o.id)}</td>
+        <td data-label="Store"><span class="store-tag ${o.store === 'wholesale' ? 'wholesale' : ''}">${escapeHtml(o.store || '—')}</span></td>
+        <td data-label="Customer">${escapeHtml(o.name || '')}<br><span style="color:var(--ink-soft);">${escapeHtml(o.phone || '')}</span>
           <details><summary>Delivery</summary><div class="delivery">${escapeHtml(o.address || 'Check with buyer')}</div></details></td>
-        <td style="max-width:220px;">${itemsSummary}</td>
-        <td>₹${escapeHtml(o.total)}</td>
+        <td data-label="Items" style="max-width:220px;">${itemsSummary}</td>
+        <td data-label="Total">₹${escapeHtml(o.total)}</td>
         ${paymentCell(o)}
-        <td><select class="order-status-select" aria-label="Status of ${escapeHtml(o.id)}">${statusOptions}</select>
+        <td data-label="Status"><select class="order-status-select" aria-label="Status of ${escapeHtml(o.id)}">${statusOptions}</select>
           ${o.cancelledBy === 'customer' ? '<small class="cancelled-customer">Cancelled by customer</small>' : ''}
         </td>
-        <td style="color:var(--ink-soft);font-size:11.5px;">${placedDate}</td>
+        <td data-label="Placed" style="color:var(--ink-soft);font-size:11.5px;">${placedDate}</td>
       </tr>`;
     }).join('');
   }
@@ -706,7 +792,14 @@
     const id = button.closest('tr').dataset.orderId;
     const current = orders.find(o => o.id === id);
     if(!current || updating.has(id) || !ShopOrders.canConfirmPayment(current)) return;
-    if(!confirm(`Confirm UPI payment of ₹${current.total} for order ${id}?\n\nCheck that this exact credit is in the shop’s bank or UPI app and has not been used for another order. This records a manual confirmation only.`)) return;
+    const input=button.closest('tr').querySelector('[data-credit-time]');
+    const received=input.value ? Date.parse(input.value+'+05:30') : null;
+    if(!input.validity.valid || (received!==null && (!Number.isFinite(received) || received>Date.now() ||
+        received<current.createdAt-360000))){
+      showToast('Enter the bank time in IST between order placement and now, or leave it blank.',true);return;
+    }
+    const when=received===null?'':' Bank credit '+ShopOrders.dateText(received)+' IST.';
+    if(!confirm(`Confirm UPI payment of ₹${current.total} for order ${id}?${when}\n\nCheck that this exact credit is in the shop’s bank or UPI app and has not been used for another order. This records a manual confirmation only.`)) return;
     const generation = listenerVersion, user = authorizedUser;
     const active = () => generation === listenerVersion && user === auth.currentUser && user === authorizedUser;
     updating.add(id);
@@ -718,11 +811,16 @@
         if(!active() || !latest || latest.userId !== current.userId || latest.total !== current.total ||
           latest.status !== current.status || !ShopOrders.canConfirmPayment(latest))
           throw Error('Order changed. Review the latest payment and status.');
-        tx.update(ref, {paymentStatus:'Paid', paymentConfirmedAt:firebase.firestore.FieldValue.serverTimestamp()});
+        const patch={paymentStatus:'Paid',paymentConfirmedAt:firebase.firestore.FieldValue.serverTimestamp()};
+        if(received!==null)patch.paymentReceivedAt=firebase.firestore.Timestamp.fromMillis(received);
+        tx.update(ref,patch);
       });
       if(active()) showToast('UPI payment confirmed. Order status unchanged.');
     } catch(err) {
-      if(active()) showToast(err.code ? 'Payment could not be confirmed. Check the order and connection.' : err.message, true);
+      if(!active()) return;
+      if(err.code==='permission-denied' && received!==null)
+        showToast('Bank time could not be saved. Clear the optional time, check payment status and try again.', true);
+      else showToast(err.code ? 'Payment could not be confirmed. Check the order and connection.' : err.message, true);
     } finally {
       if(active()){ updating.delete(id); updateControls(); }
     }
@@ -733,8 +831,13 @@
     const target=e.target.value,current=orders.find(o=>o.id===orderId);
     if(!current||updating.has(orderId)||!orderActions(current).includes(target)){renderOrders();updateControls();return;}
     const confirming=target==='Confirmed',restore=target==='Cancelled'&&current.stockApplied===true;
+    const rxRequired=(o,products)=>o.store==='retail'&&Array.isArray(o.items)&&
+      o.items.some(line=>ShopStock.needsRx(products.find(p=>p.id===line?.productId)));
+    const verifyRx=rxRequired(current,catalogues.catalog);
     if((confirming||restore)&&!canEditStock()){renderOrders();updateControls();return;}
-    if(confirming&&!confirm('Have you checked this order, prescription requirements, stock and payment? Confirming will deduct stock.')){renderOrders();updateControls();return;}
+    if(confirming&&!confirm(verifyRx
+        ? 'Have you verified the required retail prescription, stock and payment? Confirming deducts stock.'
+        : 'Have you checked the buyer, order, stock and payment? Confirming deducts stock.')){renderOrders();updateControls();return;}
     if(target==='Cancelled'){
       const question=restore?'Cancel and return the allocated units to stock?':'Cancel this request? No automatic stock movement.';
       const warning=current.payMethod==='upi'?'\nCheck the bank for this payment and arrange any refund manually.':'';
@@ -755,6 +858,7 @@
           if(!grant.exists||grant.data().approved!==true)throw Error('The wholesale account is no longer approved.');
         }
         const snapshots=confirming||restore?await Promise.all(stores.map(k=>tx.get(stockRef(k)))):[];
+        if(confirming&&!verifyRx&&rxRequired(o,rows(snapshots[0])))throw Error('Prescription requirements changed. Review this order again.');
         const month=new Date(Date.now()+19800000).toISOString().slice(0,7);
         const result=ShopStock.adjust(o,target,snapshots.length?rows(snapshots[0]):[],snapshots.length?rows(snapshots[1]):[],month);
         if(!active())throw Error('Session changed.');
@@ -788,10 +892,12 @@
     ready.clear();
     versions.clear(); saving.clear();
     catalog=[];catalogues.catalog=[];catalogues.wholesale_catalog=[];catalogMode='catalog';el('catalogMode').value='catalog';
-    updating.clear();enquiries.clear();decisions.clear();el('reviewSearch').value='';el('reviewFilter').value='all';el('dealerList').textContent='';
+    updating.clear();creditTimes.clear();enquiries.clear();decisions.clear();el('reviewSearch').value='';el('reviewFilter').value='all';el('dealerList').textContent='';
     dealerSaving=false;el('dealerUid').value='';el('dealerEmail').value='';el('dealerStatus').textContent='';
     settings = {upiId:''};
     orders = [];
+    stockFilter=orderFilter='all';
+    for(const key of ['batchHeading','orderHeading','paidTotal','paymentsBody'])el(key).textContent='';
     el('adminMain').style.display = 'none';
     el('adminIdentity').textContent = '';
     el('medTableBody').textContent = '';
@@ -804,6 +910,15 @@
     if(toast) { clearTimeout(toast._timer); toast.textContent = ''; toast.className = 'toast'; }
     updateControls();
   }
+  // Recompute India calendar boundaries when a counter stays open overnight.
+  let reportDay=dayIST(Date.now());
+  globalThis.setInterval?.(()=>{
+    const today=dayIST(Date.now());
+    if(today===reportDay)return;
+    reportDay=today;
+    if(!authorizedUser)return;
+    renderTable();renderStats();renderOrders();renderSalesStats();updateControls();
+  },60000);
   function startAdmin(user) {
     if(authorizedUser === user && subscriptions.length === 6) return;
     stopAdmin();
@@ -851,7 +966,8 @@
     });
     listen('orders', nmDb.collection('orders').orderBy('createdAt','desc'), snap => {
       orders = snap.docs.map(d => ({...d.data(), id:d.id}));
-      renderOrders(); renderSalesStats();
+      for(const o of orders)if(!ShopOrders.canConfirmPayment(o))creditTimes.delete(o.id);
+      renderOrders(); renderSalesStats(); renderPayments();
     });
     for(const [key,name,map] of [['enquiries','wholesale_enquiries',enquiries],['decisions','wholesale_access',decisions]]){
       listen(key,nmDb.collection(name),snap=>{
@@ -889,7 +1005,7 @@
     try {
       const token = await user.getIdTokenResult();
       if(version !== authVersion || auth.currentUser !== user) return;
-      if(token.claims.admin !== true || token.claims.email !== ADMIN_EMAIL ||
+      if(token.signInProvider !== 'password' || token.claims.admin !== true || token.claims.email !== ADMIN_EMAIL ||
           token.claims.email_verified !== true) {
         showLogin('Admin permission has not been granted. Check access after setup.',user);
         return;

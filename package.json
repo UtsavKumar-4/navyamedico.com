@@ -11,6 +11,9 @@
     "@firebase/rules-unit-testing": "4.0.1",
     "firebase": "11.10.0",
     "firebase-tools": "14.12.0",
+    "qrcodejs": "1.0.0",
+    "jsqr": "1.4.0",
+    "pngjs": "7.0.0",
     "playwright": "1.62.1",
     "firebase-admin": "13.10.0",
     "web-firebase": "npm:firebase@10.7.1"
