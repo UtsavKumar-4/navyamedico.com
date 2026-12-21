@@ -8,7 +8,7 @@ const html = fs.readFileSync(path.join(__dirname,'../admin.html'),'utf8');
 const EMAIL = 'navyamedico2020@gmail.com';
 const claims = {admin:true,email:EMAIL,email_verified:true};
 function user(overrides = {}, tokenClaims = claims) {
-  return {email:EMAIL,emailVerified:true,getIdTokenResult:async()=>({claims:tokenClaims}),
+  return {email:EMAIL,emailVerified:true,getIdTokenResult:async()=>({signInProvider:'password',claims:tokenClaims}),
     reload:async()=>{},getIdToken:async()=>'',sendEmailVerification:async()=>{},...overrides};
 }
 function fixture() {
@@ -49,6 +49,7 @@ function fixture() {
 test('unauthorized and insufficient claims never attach Firestore listeners or write',async()=>{
   const f=fixture();
   for(const u of [null,user({email:'other@example.com'}),user({emailVerified:false}),
+    user({getIdTokenResult:async()=>({signInProvider:'phone',claims})}),
     user({},{}),user({},{...claims,admin:'true'}),user({},{...claims,email_verified:false}),
     user({},{...claims,email:'other@example.com'})]){
     await f.emit(u);
@@ -94,9 +95,9 @@ test('email verification and claim refresh',async()=>{
 });
 test('revoked claim and Firestore errors clear access',async()=>{
   const f=fixture(),u=user();await f.emit(u);
-  u.getIdTokenResult=async()=>({claims:{...claims,admin:false}});await f.emit(u);
+  u.getIdTokenResult=async()=>({signInProvider:'password',claims:{...claims,admin:false}});await f.emit(u);
   assert.equal(f.active().length,0);assert.equal(f.el('adminMain').style.display,'none');
-  u.getIdTokenResult=async()=>({claims});await f.emit(u);
+  u.getIdTokenResult=async()=>({signInProvider:'password',claims});await f.emit(u);
   f.active()[0].error(Error('permission-denied'));
   assert.equal(f.active().length,0);assert.equal(f.el('adminMain').style.display,'none');
 });

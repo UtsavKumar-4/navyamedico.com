@@ -245,27 +245,6 @@
   .med-table .mt-actions button.danger{color:var(--amber-deep);}
   .admin-error{color:var(--amber-deep);font-size:12.5px;margin-top:6px;}
   .admin-note{font-size:11.5px;color:var(--ink-soft);margin-top:10px;}
-  .upi-btn{
-    width:100%;background:var(--pine);color:#fff;border:none;padding:13px;border-radius:100px;
-    font-weight:600;font-size:14.5px;cursor:pointer;display:none;align-items:center;justify-content:center;
-    gap:8px;font-family:'Inter',sans-serif;margin-bottom:10px;transition:background .15s;
-  }
-  .upi-btn.visible{display:flex;}
-  .upi-btn:hover{background:var(--pine-light);}
-  .upi-qr-toggle{
-    width:100%;background:transparent;color:var(--pine);border:1.5px solid var(--pine);
-    padding:11px;border-radius:100px;font-weight:600;font-size:13.5px;cursor:pointer;
-    display:none;align-items:center;justify-content:center;gap:8px;margin-bottom:10px;
-    font-family:'Inter',sans-serif;transition:background .15s,color .15s;
-  }
-  .upi-qr-toggle.visible{display:flex;}
-  .upi-qr-toggle:hover{background:var(--pine);color:#fff;}
-  .upi-qr-box{
-    background:var(--paper);border:1px solid var(--foil-line);border-radius:12px;
-    padding:16px;text-align:center;margin-bottom:10px;
-  }
-  .upi-qr-box #qrCodeCanvas{display:flex;justify-content:center;margin-bottom:10px;}
-  .qr-note{font-size:12px;color:var(--ink-soft);}
   .toast{
     position:fixed;bottom:90px;right:22px;max-width:300px;
     background:var(--pine);color:#fff;padding:12px 18px;border-radius:10px;
@@ -326,6 +305,8 @@
   }
   .place-order-btn:hover{background:var(--pine-light);}
   .place-order-btn:disabled{opacity:0.6;cursor:not-allowed;}
+  #retailRx:not([hidden]){display:flex;gap:8px;align-items:flex-start;font-size:13px;line-height:1.45;padding:12px;background:#fff1dc;border-radius:10px;margin:10px 0}
+  #retailRx input{width:auto;margin:3px 0}
   .cart-foot .rx-note{font-size:11px;color:var(--ink-soft);margin-top:10px;text-align:center;}
 
   .pay-method-choice{display:flex;gap:10px;margin-bottom:12px;}
@@ -348,9 +329,6 @@
   .order-confirm-box .oc-note{font-size:12px;color:var(--ink-soft);margin-bottom:16px;}
   .order-confirm-box button{width:100%;margin-bottom:8px;}
 
-  .track-trigger{color:#DCEAE0;font-size:12.5px;font-weight:500;text-decoration:underline;white-space:nowrap;}
-  .track-trigger:hover{color:#fff;}
-  @media (max-width:700px){ .track-trigger{display:none;} }
   @media (max-width:700px){ .login-trigger{display:none;} }
   .login-trigger{color:#DCEAE0;font-size:12.5px;font-weight:500;text-decoration:underline;white-space:nowrap;background:none;border:none;cursor:pointer;font-family:'Inter',sans-serif;}
   .login-trigger:hover{color:#fff;}
@@ -365,12 +343,6 @@
   .account-greeting b{color:var(--ink);}
   .my-orders-list{max-height:280px;overflow-y:auto;margin-bottom:14px;}
 
-  .track-box{max-width:380px;}
-  .track-body{padding:22px;}
-  .track-body input{width:100%;padding:11px 13px;border:1px solid var(--foil-line);border-radius:9px;margin-bottom:10px;font-size:14px;background:var(--paper);}
-  .track-body button{width:100%;background:var(--pine);color:#fff;border:none;padding:12px;border-radius:100px;font-weight:600;cursor:pointer;}
-  .track-body button:hover{background:var(--pine-light);}
-  .track-result{margin-top:16px;border-top:1px dashed var(--foil-line);padding-top:14px;font-size:13.5px;}
   .cart-total{display:flex;justify-content:space-between;align-items:center;padding:14px 0 6px;font-weight:700;color:var(--pine);font-size:15.5px;font-family:'IBM Plex Mono',monospace;}
   .order-confirm-box{text-align:center;padding:10px 4px;}
   .order-confirm-box .oc-icon{font-size:38px;margin-bottom:8px;}
@@ -510,9 +482,8 @@
     .topbar-actions .call-btn{padding:8px 10px;grid-row:1;grid-column:2}
     .cart-fab-mini{grid-row:1;grid-column:3}
     .search-wrap{grid-column:1/-1;}
-    .topbar-actions .wholesale-switch,.topbar-actions .track-trigger,.topbar-actions .login-trigger{display:inline-flex;align-items:center;min-height:34px;font-size:12px;}
+    .topbar-actions .wholesale-switch,.topbar-actions .login-trigger{display:inline-flex;align-items:center;min-height:34px;font-size:12px;}
     .topbar-actions .wholesale-switch{white-space:normal;}
-    .topbar-actions .track-trigger{background:transparent;border:none;cursor:pointer;}
     .product-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
     .product-card .p-body{padding:10px;}
     .p-actions .add-btn{flex-grow:1;}
@@ -522,7 +493,7 @@
     *{transition:none !important;}
   }
 </style>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" integrity="sha384-3zSEDfvllQohrq0PHL1fOXJuC/jSOO34H46t6UQfobFOmxE5BpjjaIJY5F2/bMnU" crossorigin="anonymous"></script>
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
@@ -540,6 +511,7 @@
   const nmDb = firebase.firestore();
   const auth = firebase.auth();
 </script>
+<script src="shop-access.js"></script>
 <script src="shop-stock.js"></script>
 <script src="shop-orders.js"></script>
 <link rel="stylesheet" href="shop-orders.css">
@@ -562,7 +534,6 @@
       </div>
       <div class="topbar-actions">
         <a href="wholesale-access.html" class="wholesale-switch">Wholesale enquiry / login →</a>
-        <button class="track-trigger" id="trackOpenBtn">Track order</button>
         <button class="login-trigger" id="loginOpenBtn">Login</button>
         <a href="tel:+919199857464" class="call-btn">📞 Call</a>
         <button class="cart-fab-mini" id="cartFabHeader" aria-label="Open cart">🛒<span class="cart-badge-mini" id="cartBadgeHeader">0</span></button>
@@ -712,17 +683,11 @@
         <label class="pay-option" id="payOnlineOption"><input type="radio" name="payMethod" value="upi"> Pay Online (UPI — manual verification)</label>
       </div>
 
-      <div id="upiPayBlock" style="display:none;">
-        <button type="button" class="upi-btn visible" id="upiPayBtn">📲 Pay ₹<span id="upiAmount">0</span> via UPI</button>
-        <button type="button" class="upi-qr-toggle visible" id="upiQrToggle">📷 Show QR to pay</button>
-        <div class="upi-qr-box" id="upiQrBox" style="display:none;">
-          <div id="qrCodeCanvas"></div>
-          <div class="qr-note">Scan with any UPI app (GPay, PhonePe, Paytm) to pay ₹<span id="qrAmount">0</span></div>
-        </div>
-      </div>
-
+      <p id="upiPayBlock" hidden>Place the order first. Your QR and UPI link will include your order ID and amount.</p>
+      <label id="retailRx" hidden><input type="checkbox" id="rxConsent"> I will provide the required prescription to the pharmacist before this order can be confirmed.</label>
       <button type="button" class="place-order-btn" id="placeOrderBtn">✅ Place Order</button>
-      <div class="rx-note">Minimum retail order is ₹500. If your cart has a "Rx required" item, please have your prescription ready — our pharmacist will confirm before dispatch.</div>
+      <div class="rx-note">Minimum retail order is ₹500.</div>
+
     </div>
 
     <div id="orderConfirm" style="display:none;">
@@ -732,30 +697,17 @@
         <p>Order ID: <b id="ocOrderId">—</b></p>
         <div id="ocActions" aria-live="polite"></div>
         <p class="oc-note" id="ocNote">Find this order in My orders. You can cancel before the shop confirms the order or receives your payment.</p>
-        <button type="button" class="add-btn" id="ocTrackBtn" style="width:100%;">Track this order</button>
+        <button type="button" class="add-btn" id="ocOrdersBtn" style="width:100%;">View my orders</button>
         <button type="button" class="admin-link" id="ocNewOrderBtn" style="width:100%;">Place another order</button>
       </div>
     </div>
   </div>
 </div>
 
-<div class="admin-overlay" id="trackOverlay"></div>
-<div class="admin-panel track-box" id="trackPanel">
-  <div class="admin-head">
-    <h3>Track your order</h3>
-    <button class="cart-close" id="trackCloseBtn">✕</button>
-  </div>
-  <div class="track-body">
-    <input type="text" id="trackOrderId" placeholder="Order ID (e.g. NM12345678)">
-    <button type="button" id="trackLookupBtn">Track</button>
-    <div class="track-result" id="trackResult" style="display:none;"></div>
-  </div>
-</div>
-
 <div class="admin-overlay" id="accountOverlay"></div>
 <div class="admin-panel account-box" id="accountPanel">
   <div class="admin-head">
-    <h3>Retail order history</h3>
+    <h3>My orders</h3>
     <button class="cart-close" id="accountCloseBtn">✕</button>
   </div>
   <div class="account-body">
@@ -875,9 +827,18 @@
   let lastOrderId = '';
   const isActive = user => !!user && sessionUser === user && auth.currentUser === user;
   const canCheckout = () => isActive(sessionUser) && catalogReady && settingsReady;
+  function requiresRx(items, rows){
+    return items.some(it=>ShopStock.needsRx(rows.find(p=>p.id===it.id)));
+  }
+  const rxConsent = document.getElementById('rxConsent');
+  rxConsent.addEventListener('change',refreshCheckoutAccess);
   function refreshCheckoutAccess(){
+    const items=Object.values(cart);
+    const required=requiresRx(items,catalog);
+    document.getElementById('retailRx').hidden=!required;
+    if(!required)rxConsent.checked=false;
     document.getElementById('placeOrderBtn').disabled =
-      !canCheckout() || placingOrder || !cartMatchesCatalogue(Object.values(cart));
+      !canCheckout() || placingOrder || (required && !rxConsent.checked) || !cartMatchesCatalogue(items);
   }
 
   const finalPrice=ShopStock.price;
@@ -911,7 +872,7 @@
       const mrpHtml = (price < p.mrp) ? `<span class="p-mrp">₹${escapeHtml(p.mrp)}</span>` : '';
       const saveHtml = (p.discount > 0) ? `<span class="p-save">${escapeHtml(p.discount)}% off</span>` : '';
       const ribbonHtml = (p.discount > 0) ? `<span class="p-save-ribbon">${escapeHtml(p.discount)}% OFF</span>` : '';
-      const rxHtml = (p.rx || p.category === 'prescription') ? `<span class="p-rx">Rx required</span>` : '';
+      const rxHtml = ShopStock.needsRx(p) ? `<span class="p-rx">Rx required</span>` : '';
       const expHtml = p.expiry ? `<span class="p-exp mono">Exp ${escapeHtml(p.expiry)}</span>` : '';
       const catLabel = { otc:'OTC', prescription:'PRESCRIPTION', ayurvedic:'AYURVEDIC', surgical:'SURGICAL', baby:'BABY CARE' }[p.category] || p.category.toUpperCase();
       const emoji = CAT_EMOJI[p.category] || '💊';
@@ -944,7 +905,7 @@
     const fail = key => {
       if(!isActive(user)) return;
       if(key === 'catalog'){ catalogReady = false; catalog = []; renderProducts(); }
-      else { settingsReady = false; settings = {upiId:''}; }
+      else { settingsReady = false; settings = {upiId:''}; customerOrders.refreshPayments(); }
       refreshCheckoutAccess(); updateUpiVisibility();
     };
     dataUnsubs.push(nmDb.collection('navya_medico').doc('catalog').onSnapshot(
@@ -967,6 +928,7 @@
         const value = doc.exists && doc.data().value;
         settings = {upiId:value && typeof value.upiId === 'string' ? value.upiId : ''};
         settingsReady = true;
+        customerOrders.refreshPayments();
         refreshCheckoutAccess(); updateUpiVisibility();
       }, () => fail('settings')));
   }
@@ -1035,13 +997,8 @@
   const cartBadge = document.getElementById('cartBadge');
   const cartItemsEl = document.getElementById('cartItems');
   const cartFoot = document.getElementById('cartFoot');
-  const upiPayBtn = document.getElementById('upiPayBtn');
-  const upiAmountEl = document.getElementById('upiAmount');
-  const upiQrToggle = document.getElementById('upiQrToggle');
-  const upiQrBox = document.getElementById('upiQrBox');
-  const qrAmountEl = document.getElementById('qrAmount');
-
   const customerOrders = ShopOrders.customer({
+    getUpi: () => settingsReady ? settings.upiId : '',
     db: nmDb, channel, getUser: () => sessionUser, isActive, notify: showToast,
     el: id => document.getElementById(id), ask: message => confirm(message),
     serverTime: () => firebase.firestore.FieldValue.serverTimestamp()
@@ -1075,54 +1032,17 @@
     });
   }
 
-  function buildUpiUrl(amount){
-    return `upi://pay?pa=${encodeURIComponent(settings.upiId)}&pn=${encodeURIComponent('Navya Medico')}&am=${amount}&cu=INR&tn=${encodeURIComponent('Order from website')}`;
-  }
-
-  function renderUpiQr(amount){
-    const box = document.getElementById('qrCodeCanvas');
-    box.innerHTML = '';
-    if(!canCheckout() || !settings.upiId || !cartMatchesCatalogue(Object.values(cart)) || typeof QRCode === 'undefined' || !amount) return;
-    new QRCode(box, {
-      text: buildUpiUrl(amount),
-      width: 200, height: 200,
-      colorDark: '#16342A', colorLight: '#ffffff'
-    });
-    qrAmountEl.textContent = amount;
-  }
-
   function updateUpiVisibility(){
-    const total = cartTotal();
-    const payOnlineOption = document.getElementById('payOnlineOption');
-    if(canCheckout() && settings.upiId && total > 0 && cartMatchesCatalogue(Object.values(cart))){
-      payOnlineOption.classList.remove('disabled');
-      upiAmountEl.textContent = total;
-      if(upiQrBox.style.display === 'block') renderUpiQr(total);
-    } else {
-      payOnlineOption.classList.add('disabled');
-      document.getElementById('qrCodeCanvas').textContent = '';
-      upiQrBox.style.display = 'none';
-      const codRadio = document.querySelector('input[name="payMethod"][value="cod"]');
-      const upiRadio = document.querySelector('input[name="payMethod"][value="upi"]');
-      if(upiRadio && upiRadio.checked && codRadio){
-        codRadio.checked = true;
-        document.getElementById('upiPayBlock').style.display = 'none';
-      }
-    }
+    const upi = document.querySelector('input[name="payMethod"][value="upi"]');
+    const enabled = canCheckout() && ShopOrders.validVpa(settings.upiId) &&
+      cartTotal() > 0 && cartMatchesCatalogue(Object.values(cart));
+    document.getElementById('payOnlineOption').classList.toggle('disabled',!enabled);
+    upi.disabled = !enabled;
+    if(!enabled && upi.checked) document.querySelector('input[name="payMethod"][value="cod"]').checked = true;
+    document.getElementById('upiPayBlock').hidden = !enabled || !upi.checked;
   }
-
   document.querySelectorAll('input[name="payMethod"]').forEach(radio => {
-    radio.addEventListener('change', () => {
-      const selected = document.querySelector('input[name="payMethod"]:checked').value;
-      document.getElementById('upiPayBlock').style.display = (selected === 'upi') ? 'block' : 'none';
-      if(selected === 'upi') updateUpiVisibility();
-    });
-  });
-
-  upiQrToggle.addEventListener('click', () => {
-    const opening = upiQrBox.style.display !== 'block';
-    upiQrBox.style.display = opening ? 'block' : 'none';
-    if(opening && canCheckout() && settings.upiId) renderUpiQr(cartTotal());
+    radio.addEventListener('change',updateUpiVisibility);
   });
 
   function resetCheckoutView(){
@@ -1160,6 +1080,7 @@
       return `<div class="cart-item" data-id="${escapeHtml(it.id)}">
         <div class="ci-info">
           <div class="ci-name">${escapeHtml(it.name)}</div>
+          ${ShopStock.needsRx(product)?'<strong class="cart-warning">Rx required</strong>':''}
           ${problem ? `<span class="cart-warning" role="status">${problem}</span>` : ''}
           <div class="ci-pack">${escapeHtml(it.pack)} · ₹${it.price} each</div>
           <div class="qty-stepper" style="margin-top:6px;">
@@ -1277,8 +1198,11 @@
       return;
     }
 
+    if(requiresRx(items,catalog) && !rxConsent.checked){
+      showToast('Please confirm that you can provide the required prescription.',true);return;
+    }
     const payMethod = document.querySelector('input[name="payMethod"]:checked').value;
-    if(payMethod === 'upi' && !settings.upiId){
+    if(payMethod === 'upi' && !ShopOrders.validVpa(settings.upiId)){
       showToast('Online payment is not available right now — please choose Cash on Delivery.', true);
       return;
     }
@@ -1304,7 +1228,7 @@
     };
 
     const result = await customerOrders.place(order, user,
-      rows => canCheckout() && cartMatchesCatalogue(items, rows));
+      rows => canCheckout() && cartMatchesCatalogue(items, rows) && (!requiresRx(items,rows) || rxConsent.checked));
     if(!isActive(user)) return;
     placingOrder = false;
     refreshCheckoutAccess();
@@ -1319,6 +1243,8 @@
       return;
     }
 
+    const oldToast = document.getElementById('nmToast');
+    if(oldToast) {clearTimeout(oldToast._timer); oldToast.classList.remove('show');}
     document.getElementById('ocOrderId').textContent = orderId;
     document.getElementById('checkoutForm').style.display = 'none';
     document.getElementById('orderConfirm').style.display = 'block';
@@ -1339,53 +1265,9 @@
     if(typeof prefillCheckoutFromAccount === 'function') prefillCheckoutFromAccount();
   });
 
-  document.getElementById('ocTrackBtn').addEventListener('click', () => {
-    const id = document.getElementById('ocOrderId').textContent;
+  document.getElementById('ocOrdersBtn').addEventListener('click', () => {
     closeCart();
-    openTrackModal(id);
-  });
-
-  // ---------- Pay via UPI (immediate pay button inside checkout) ----------
-  upiPayBtn.addEventListener('click', () => {
-    const total = cartTotal();
-    if(!canCheckout() || total === 0 || !settings.upiId || !cartMatchesCatalogue(Object.values(cart))) return;
-    if(total < MIN_ORDER_VALUE){
-      showToast(`Minimum order for retail is ₹${MIN_ORDER_VALUE}.`, true);
-      return;
-    }
-    window.location.href = buildUpiUrl(total);
-  });
-
-  // ---------- Track order ----------
-  const trackOverlay = document.getElementById('trackOverlay');
-  const trackPanel = document.getElementById('trackPanel');
-  function openTrackModal(prefillId){
-    trackOverlay.classList.add('open');
-    trackPanel.classList.add('open');
-    if(prefillId){
-      document.getElementById('trackOrderId').value = prefillId;
-      lookupOrder(prefillId);
-    }
-  }
-  function closeTrackModal(){
-    customerOrders.stop('trackResult');
-    document.getElementById('trackResult').style.display = 'none';
-    trackOverlay.classList.remove('open');
-    trackPanel.classList.remove('open');
-  }
-  document.getElementById('trackOpenBtn').addEventListener('click', () => {
-    const last = lastOrderId;
-    openTrackModal(last);
-  });
-  document.getElementById('trackCloseBtn').addEventListener('click', closeTrackModal);
-  trackOverlay.addEventListener('click', closeTrackModal);
-
-  function lookupOrder(id){
-    return customerOrders.watch('trackResult', id);
-  }
-
-  document.getElementById('trackLookupBtn').addEventListener('click', () => {
-    lookupOrder(document.getElementById('trackOrderId').value);
+    openAccountModal();
   });
 
   // ---------- Firebase-authenticated customer account ----------
@@ -1412,6 +1294,8 @@
   accountOverlay.addEventListener('click', closeAccountModal);
 
   function prefillCheckoutFromAccount(){
+    if(isActive(sessionUser) && !document.getElementById('custPhone').value)
+      document.getElementById('custPhone').value = sessionUser.phoneNumber.replace(/^\+91/,'');
     if(isActive(sessionUser) && !document.getElementById('custName').value)
       document.getElementById('custName').value = sessionUser.displayName || '';
   }
@@ -1419,12 +1303,12 @@
     sessionUser = null;
     catalogReady = settingsReady = placingOrder = false;
     for(const unsub of dataUnsubs.splice(0)) unsub();
-    closeAccountModal(); closeTrackModal(); closeCart();
+    closeAccountModal(); closeCart();
     catalog = []; settings = {upiId:''}; lastOrderId = '';
     Object.keys(cart).forEach(key=>delete cart[key]);
-    for(const id of ['custName','custPhone','custAddress','trackOrderId'])
+    for(const id of ['custName','custPhone','custAddress'])
       document.getElementById(id).value = '';
-    for(const id of ['accountEmailDisplay','ocOrderId','trackResult','qrCodeCanvas'])
+    for(const id of ['accountEmailDisplay','ocOrderId'])
       document.getElementById(id).textContent = '';
     const toast = document.getElementById('nmToast');
     if(toast){ clearTimeout(toast._timer); toast.textContent=''; toast.className='toast'; }
@@ -1445,11 +1329,15 @@
     ['nm_customer_phone','nm_last_order','nm_catalog','nm_settings'].forEach(k=>localStorage.removeItem(k));
   } catch(err) {}
   refreshCheckoutAccess();
-  auth.onAuthStateChanged(user => {
+  auth.onAuthStateChanged(async user => {
     if(signingOut) return;
     if(user && isActive(user)) return;
     cleanSession();
-    if(!user){ location.replace('login.html?next=retail'); return; }
+    const login='login.html?next=retail'+(location.hash==='#orders'?'#orders':'');
+    if(!user){ location.replace(login); return; }
+    const verified=await ShopAccess.token(user).catch(()=>null);
+    if(auth.currentUser!==user||signingOut)return;
+    if(!verified){location.replace(login);return;}
     sessionUser = user;
     loginOpenBtn.textContent = 'My orders';
     prefillCheckoutFromAccount();

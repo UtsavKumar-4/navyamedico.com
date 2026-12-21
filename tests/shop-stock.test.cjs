@@ -49,3 +49,21 @@ test('unlinked inventory and pre-cutover cancellations stay separate',()=>{
  assert.equal(S.price({...item,exactPrice:false,mrp:19.5}),19.5);
  assert.equal(S.price({...item,mrp:19.5}),19.5);
 });
+
+test('expiry uses month end at midnight in India, including leap years and 60-day boundary',()=>{
+  assert.equal(S.expiryDays('2028-02',Date.parse('2028-02-29T18:29:59Z')),0);
+  assert.equal(S.expiryDays('2028-02',Date.parse('2028-02-29T18:30:00Z')),-1);
+  assert.equal(S.expiryDays('2026-12',Date.parse('2026-11-01T00:00:00+05:30')),60);
+  assert.equal(S.expiryDays('2026-13'),Infinity);
+  assert.equal(S.expiryDays(''),Infinity);
+});
+test('patient prescription applies to marked retail products and never propagates to bulk flags',()=>{
+  assert(S.needsRx({category:'prescription',rx:false}));
+  assert(S.needsRx({category:'otc',rx:true}));
+  assert(!S.needsRx({category:'otc',rx:false}));
+  const p={...item,category:'prescription',rx:true};
+  const pair=S.projections([],[],p,'catalog',1200);
+  assert.equal(pair.catalog[0].rx,true);
+  assert.equal(pair.wholesale_catalog[0].rx,false);
+  assert.equal(S.projections([],[],p,'wholesale_catalog').wholesale_catalog[0].rx,false);
+});

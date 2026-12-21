@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 430" fill="none">
+  <title>Navya Medico pharmacy in Kanti</title>
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#cde1d3"/><stop offset="1" stop-color="#e9e7ce"/>
+    </linearGradient>
+    <linearGradient id="glass" x2=".8" y2="1">
+      <stop stop-color="#15493e"/><stop offset="1" stop-color="#357366"/>
+    </linearGradient>
+    <g id="shelf">
+      <path d="M0 0h63v4H0z" fill="#8bb4a0"/>
+      <path d="M3 0v-17h9V0zm12 0v-14h7V0zm29 0v-18h14V0z" fill="#f7e5b1"/>
+      <path d="M3-13h9v5H3zm41 0h14v6H44z" fill="#d7824b"/>
+      <path d="M25 0v-21h8V0zm11 0v-20h5V0z" fill="#a0c8a6"/>
+    </g>
+    <g id="plant">
+      <path d="M0 0Q-16-49-7-77Q9-65 0 0" fill="#4e8862"/>
+      <path d="M0 0Q5-61 32-70Q33-39 0 0M0-7Q-31-29-34-55Q-9-50 0-7" fill="#24614a"/>
+      <path d="M3 0Q20-34 43-31Q36-11 3 0M0 0Q-33-6-45-28Q-15-24 0 0" fill="#84a763"/>
+      <path d="M-23-5h46l-7 41h-32z" fill="#bd613d"/>
+      <path d="M-23-5H3L-2 36h-14z" fill="#da8951"/>
+      <rect x="-26" y="-9" width="52" height="10" rx="3" fill="#e7a261"/>
+    </g>
+    <g id="stripe">
+      <path d="M0 0h42l-5 37H-9z" fill="#32745c"/>
+      <path d="M-9 37h46v3a23 15 0 0 1-46 0z" fill="#174b3c"/>
+      <path d="M42 0h42l-1 37H37z" fill="#fff1cc"/>
+      <path d="M37 37h46v3a23 15 0 0 1-46 0z" fill="#e8c88e"/>
+    </g>
+    <g id="window">
+      <rect x="-5" y="-5" width="152" height="118" rx="2" fill="#154538"/>
+      <path d="M0 0h142v108H0z" fill="url(#glass)"/>
+      <g opacity=".9">
+        <use href="#shelf" x="4" y="44"/><use href="#shelf" x="4" y="78"/>
+        <use href="#shelf" transform="translate(138 44) scale(-1 1)"/><use href="#shelf" x="75" y="78"/>
+      </g>
+      <path d="M0 108 68 0h20L20 108zm32 0L100 0h8L40 108z" fill="#fff" opacity=".12"/>
+      <path d="M68 0h6v108h-6z" fill="#123e31"/>
+    </g>
+  </defs>
+  <path d="M38 368V263a242 242 0 1 1 484 0v105" fill="url(#sky)"/>
+  <circle cx="424" cy="98" r="49" fill="#f4bd55"/>
+  <path d="M64 135q31 0 35-16t27-8q7-16 23-9t24 21q13 0 18 12zm354 30q17-7 22-20t33-3q19 1 26 23z" fill="#fffdf2"/>
+  <path d="M198 64q9-3 16 5 3-9 13-10m23-18q8-3 14 5 4-9 13-9" stroke="#5d8370" stroke-width="2.4" stroke-linecap="round"/>
+  <path d="M9 366q-21-68 22-71-26-55 24-62 23-34 60 24v109zm465-2V235q52-52 58 34 32 0 17 48 18 17 2 47z" fill="#87ae86"/>
+  <path d="M20 356q1-36 24-44-6-41 32-39h18v92m386-42q40-72 52-20-22 9-18 47" fill="#477f65"/>
+  <ellipse cx="282" cy="380" rx="265" ry="18" fill="#174a37" opacity=".12"/>
+  <path d="M66 149h415v220H66z" fill="#f3d99f"/>
+  <path d="M459 149h25v220h-25z" fill="#dab074"/>
+  <path d="M66 196h418v47H66z" fill="#cb9858" opacity=".5"/>
+  <rect x="63" y="121" width="424" height="58" rx="7" fill="#113e34"/>
+  <path d="M77 162v-27h396v27" stroke="#82ac88" opacity=".6"/>
+  <path d="M186 157h-66m317 0h-66" stroke="#edb960" stroke-width="2"/>
+  <text x="279" y="162" fill="#fff6de" font-family="Georgia,serif" font-size="24" text-anchor="middle" font-weight="bold">Navya Medico</text>
+  <circle cx="277" cy="102" r="40" fill="#113e34"/>
+  <circle cx="277" cy="102" r="34" fill="#fff6de"/>
+  <path d="M268 80h18v13h13v18h-13v13h-18v-13h-13V93h13z" fill="#217254"/>
+  <use href="#window" x="85" y="224"/>
+  <use href="#window" transform="translate(362 224) scale(.69 1)"/>
+  <path d="M245 216h98v153h-98z" fill="#103b30"/>
+  <path d="M251 223h86v140h-86z" fill="#36765d"/>
+  <path d="M258 227h72v98h-72z" fill="url(#glass)"/>
+  <path d="M258 333h72v24h-72z" fill="#255642"/>
+  <path d="m264 262 28-23 29 23" stroke="#e9cb8a" stroke-width="1.5"/>
+  <rect x="262" y="259" width="61" height="27" rx="3" fill="#f7edcf" transform="rotate(-5 292 272)"/>
+  <text x="292" y="278" font-family="Arial,sans-serif" font-size="14" font-weight="bold" text-anchor="middle" fill="#174735" transform="rotate(-5 292 272)">℞</text>
+  <path d="M324 294v16" stroke="#efc369" stroke-width="5" stroke-linecap="round"/>
+  <path d="M66 354h179v15H66zm277 0h141v15H343z" fill="#d79f5b"/>
+  <path d="M60 369h430v7H60z" fill="#a9ad91"/>
+  <path d="M239 368h110v8H239z" fill="#e5cb98"/>
+  <path d="M229 376h130v7H229z" fill="#ccaf7b"/>
+  <g transform="translate(64 171)">
+    <use href="#stripe"/><use href="#stripe" x="84"/><use href="#stripe" x="168"/><use href="#stripe" x="252"/><use href="#stripe" x="336"/>
+  </g>
+  <use href="#plant" x="78" y="349"/>
+  <use href="#plant" transform="translate(471 346) scale(-1.15 1.15)"/>
+  <path d="M30 391h96m245 15h81m-317-7h70" stroke="#94ad91" stroke-width="3" stroke-linecap="round" opacity=".7"/>
+</svg>

@@ -74,3 +74,14 @@ button[data-confirm-payment] {
 .receipt-note {background:var(--paper); border-radius:8px; padding:10px}
 .order-receipt li:last-child {margin-bottom:0}
 .order-confirm-box #ocNote {margin-bottom:14px}
+
+.receipt-upi{margin:10px 0;display:grid;gap:8px}
+.receipt-upi p,.order-confirm-box .receipt-upi p{font-size:12px;line-height:1.5;margin:0}
+.receipt-upi a,.receipt-upi button[data-show-qr]{
+  border:1px solid var(--pine);background:var(--pine);color:white;text-align:center;
+  border-radius:24px;font:600 13px Inter,sans-serif;padding:11px;cursor:pointer;text-decoration:none;margin:0;
+}
+.receipt-upi button[data-show-qr]{background:transparent;color:var(--pine)}
+.receipt-qr{padding:22px;background:white;margin:auto;max-width:100%}
+.receipt-qr img,.receipt-qr canvas{max-width:100%;height:auto}
+#upiPayBlock{font-size:13px;margin:0 0 12px;color:var(--pine)}

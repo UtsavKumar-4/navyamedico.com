@@ -40,6 +40,7 @@ form button{width:100%;margin-top:16px}.note,#message{font-size:13px;overflow-wr
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+<script src="shop-access.js"></script>
 </head>
 <body>
 <header><a class="brand" href="index.html"><span>℞</span><div><b>Navya Medico</b><small>Wholesale &amp; Retail Chemist</small></div></a>
@@ -88,6 +89,7 @@ form button{width:100%;margin-top:16px}.note,#message{font-size:13px;overflow-wr
 </form>
 </section>
 <div id="message" role="status" aria-live="polite">Checking account…</div>
+<a href="login.html?next=wholesale" class="btn" id="finishVerification" hidden>Complete email and phone verification</a>
 <div id="dealerActions" hidden>
 <p id="dealerIdentity"></p>
 <div class="actions">
@@ -124,21 +126,25 @@ async function check(user){
  const n=++generation;
  hideRequest();
  el('dealerLogin').hidden=!!user;el('dealerActions').hidden=!user;el('dealerIdentity').textContent=user?.email||'';
- el('dealerVerify').hidden=!user||user.emailVerified;
+ el('dealerVerify').hidden=!user||!user.email||user.emailVerified;
+ el('finishVerification').hidden=!user||ShopAccess.complete(user);
+ el('finishVerification').href='login.html?next=wholesale'+(location.hash==='#orders'?'#orders':'');
  el('accountOption').hidden=!!user;
  el('guestIntro').hidden=el('guestActions').hidden=false;
  if(!user){message('');return;}
- if(!user.emailVerified||!user.email){message('Verify your email, then select Check status.');return;}
+ if(!user.emailVerified||!user.email){message('Verify your email and mobile number to continue.');return;}
+ if(!ShopAccess.complete(user)){message('Link your mobile number by OTP to continue.');return;}
  message('Checking wholesale approval…');
  try{
+  const token=await ShopAccess.token(user);
+  if(n!==generation||auth.currentUser!==user)return;
+  if(!token){el('finishVerification').hidden=false;message('Complete verification to continue.');return;}
   const [snap,request]=await Promise.all(['wholesale_access','wholesale_enquiries'].map(c=>db.collection(c).doc(user.uid).get({source:'server'})));
   if(n!==generation||auth.currentUser!==user)return;
   if(pending(snap)||pending(request)){message('Reconnect to check access.');return;}
   const a=snap.exists?snap.data():null;
   if(a?.approved===true&&a.email===user.email){
-   const token=await user.getIdTokenResult();
-   if(n!==generation||auth.currentUser!==user)return;
-   if(token.signInProvider==='password'&&token.claims.email_verified===true&&token.claims.email===user.email){
+   if(token.signInProvider==='password'){
     location.replace(location.hash === '#orders' ? 'wholesale.html#orders' : 'wholesale.html');return;
    }
    message('Approved. Switch account and sign in with your approved email and password. Use Set or reset password if needed.');return;
@@ -149,6 +155,7 @@ async function check(user){
    message('Enquiry received. Your account is awaiting shop approval. Select Check status after the shop contacts you.');return;
   }
   eligible=user;tabs(false);el('guestIntro').hidden=el('guestActions').hidden=true;
+  el('phone').value=user.phoneNumber.replace(/^\+91/,'');
   el('requestForm').hidden=false;
   message('This account is not approved for wholesale yet. Send your enquiry to the shop.');
  }catch{if(n===generation)message('Unable to check approval. Reconnect and check status again.');}
@@ -156,7 +163,7 @@ async function check(user){
 el('requestForm').addEventListener('submit',async event=>{
  event.preventDefault();
  const u=eligible;
- if(busy||!u||auth.currentUser!==u||!u.emailVerified)return;
+ if(busy||!u||auth.currentUser!==u||!ShopAccess.complete(u))return;
  const business=el('business').value.trim(),town=el('town').value.trim();
  const phone=el('phone').value.replace(/[ ()-]/g,'').replace(/^\+91/,'');
  if(business.length<2||!town||!/^\d{10}$/.test(phone)){message('Enter a business name, town and 10-digit contact number.');return;}
