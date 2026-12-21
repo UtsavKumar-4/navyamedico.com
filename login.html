@@ -11,49 +11,53 @@
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 :root{--pine:#16342A;--pine-light:#2B5940;--paper:#F6F5EF;--amber:#D98A2B;--ink:#1C1E1B;--ink-soft:#4A4D46;--foil-line:#C9D4C4;--white:#FFFDF9}
-*{box-sizing:border-box;margin:0;padding:0}body{min-height:100vh;background:var(--paper);font-family:Inter,sans-serif;color:var(--ink);display:grid;place-items:center;padding:24px}.auth-card{width:min(100%,430px);background:var(--white);border:1px solid var(--foil-line);border-radius:20px;padding:30px;box-shadow:0 20px 45px -30px rgba(22,52,42,.45)}.brand{display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:24px;text-decoration:none;color:inherit}.rx{width:42px;height:42px;border-radius:50%;background:var(--pine);color:#fff;display:grid;place-items:center;font-family:Fraunces,serif;font-weight:700;font-size:20px}.brand b{font-family:Fraunces,serif;font-size:22px;color:var(--pine);display:block}.brand small{color:var(--ink-soft)}h1{text-align:center;font-family:Fraunces,serif;color:var(--pine);font-size:29px;margin-bottom:6px}#subtitle{text-align:center;color:var(--ink-soft);font-size:13px;margin-bottom:22px}.tabs{display:grid;grid-template-columns:1fr 1fr;background:#eceee8;border-radius:10px;padding:4px;margin-bottom:18px}.tabs button{border:0;background:transparent;padding:10px;border-radius:7px;font-weight:600;cursor:pointer}.tabs button.active{background:#fff;color:var(--pine);box-shadow:0 1px 4px rgba(0,0,0,.08)}label{display:block;font-size:12px;font-weight:700;margin:12px 0 6px}input{width:100%;padding:13px;border:1px solid var(--foil-line);border-radius:10px;font:inherit;background:#fff}input:focus{outline:2px solid rgba(43,89,64,.22);border-color:var(--pine-light)}.primary,.google{width:100%;border:0;border-radius:10px;padding:13px;font:600 14px Inter,sans-serif;cursor:pointer;margin-top:18px}.primary{background:var(--pine);color:#fff}.primary:hover{background:var(--pine-light)}.divider{display:flex;align-items:center;gap:10px;color:#8a8c85;font-size:12px;margin:18px 0}.divider:before,.divider:after{content:"";height:1px;background:var(--foil-line);flex:1}.google{margin-top:0;background:#fff;border:1px solid var(--foil-line);color:#333}.google:hover{background:#fafafa}.google span{font-size:18px;margin-right:7px}.forgot{display:block;text-align:right;margin-top:10px;font-size:12px;color:var(--pine-light);cursor:pointer}.message{min-height:20px;text-align:center;font-size:12.5px;margin-top:14px}.error{color:#b54d1b}.success{color:#25734b}.switch{text-align:center;color:var(--ink-soft);font-size:12px;margin-top:18px}.hidden{display:none}.back{display:block;text-align:center;margin-top:20px;font-size:12px;color:var(--ink-soft);text-decoration:none}
+*{box-sizing:border-box;margin:0;padding:0}body{min-height:100vh;background:var(--paper);font-family:Inter,sans-serif;color:var(--ink);display:grid;place-items:center;padding:24px}.auth-card{width:min(100%,430px);background:var(--white);border:1px solid var(--foil-line);border-radius:20px;padding:30px;box-shadow:0 20px 45px -30px rgba(22,52,42,.45)}.brand{display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:24px;text-decoration:none;color:inherit}.rx{width:42px;height:42px;border-radius:50%;background:var(--pine);color:#fff;display:grid;place-items:center;font-family:Fraunces,serif;font-weight:700;font-size:20px}.brand b{font-family:Fraunces,serif;font-size:22px;color:var(--pine);display:block}.brand small{color:var(--ink-soft)}h1{text-align:center;font-family:Fraunces,serif;color:var(--pine);font-size:29px;margin-bottom:6px}#subtitle{text-align:center;color:var(--ink-soft);font-size:13px;margin-bottom:22px}label{display:block;font-size:12px;font-weight:700;margin:12px 0 6px}input{width:100%;padding:13px;border:1px solid var(--foil-line);border-radius:10px;font:inherit;background:#fff}input:focus{outline:2px solid rgba(43,89,64,.22);border-color:var(--pine-light)}.primary,.google{width:100%;border:0;border-radius:10px;padding:13px;font:600 14px Inter,sans-serif;cursor:pointer;margin-top:18px}.primary{background:var(--pine);color:#fff}.primary:hover{background:var(--pine-light)}.divider{display:flex;align-items:center;gap:10px;color:#8a8c85;font-size:12px;margin:18px 0}.divider:before,.divider:after{content:"";height:1px;background:var(--foil-line);flex:1}.google{margin-top:0;background:#fff;border:1px solid var(--foil-line);color:#333}.google:hover{background:#fafafa}.google span{font-size:18px;margin-right:7px}.forgot{display:block;text-align:right;margin-top:10px;font-size:12px;color:var(--pine-light);cursor:pointer}.message{min-height:20px;text-align:center;font-size:12.5px;margin-top:14px}.error{color:#b54d1b}.success{color:#25734b}.switch{text-align:center;color:var(--ink-soft);font-size:12px;margin-top:18px}.hidden{display:none}.back{display:block;text-align:center;margin-top:20px;font-size:12px;color:var(--ink-soft);text-decoration:none}
+[hidden]{display:none!important}
+.auth-card{width:min(100%,452px);min-width:0}
+#subtitle,.help,.message{line-height:1.55;overflow-wrap:anywhere}
+.help{color:var(--ink-soft);font-size:12px;margin-top:10px;font-weight:400}
+button:disabled{opacity:.6;cursor:wait}.forgot,#switchLink{border:none;background:none;color:var(--pine-light);text-decoration:underline;cursor:pointer}
+:focus-visible{outline:3px solid #c4771d;outline-offset:3px}.switch button{font-weight:600;font-size:13px}
+@media(max-width:440px){body{padding:12px}.auth-card{padding:22px 16px}.brand{margin-bottom:16px}h1{font-size:26px}}
 </style>
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+<script src="shop-access.js"></script>
 </head>
 <body>
 <div class="auth-card">
 <a class="brand" href="index.html"><span class="rx">℞</span><span><b>Navya Medico</b><small>Wholesale & Retail Chemist</small></span></a>
-<h1 id="title">Welcome back</h1><p id="subtitle">Login to your Navya Medico account</p>
-<div class="tabs"><button id="loginTab" class="active" type="button">Login</button><button id="signupTab" type="button">Create account</button></div>
+<h1 id="title">Welcome back</h1>
+<p id="subtitle">Sign in to shop and see your orders.</p>
 <form method="post" id="authForm">
-<label for="email">Email address</label><input id="email" type="email" autocomplete="username" required placeholder="you@example.com">
-<label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required minlength="6" placeholder="Navya Medico password">
-<p style="font-size:12px;color:#52675a;margin-top:10px">Use a unique password. Never enter your Gmail password here.</p>
-<button class="primary" id="submitBtn" type="submit" disabled>Login</button>
+  <label for="email">Email address</label>
+  <input id="email" type="email" autocomplete="username" required maxlength="254" placeholder="you@example.com">
+  <label for="password">Password</label>
+  <input id="password" type="password" autocomplete="current-password" required minlength="6" placeholder="Navya Medico password">
+  <p class="help" id="passwordHelp">Use your Navya Medico password. Never enter your Gmail password here.</p>
+  <button class="primary" id="submitBtn" type="submit" disabled>Login</button>
+  <button class="forgot" id="forgotBtn" type="button">Forgot password?</button>
 </form>
-<button class="forgot" id="forgotBtn" type="button">Forgot password?</button>
-<div class="divider">OR</div>
-<button class="google" id="googleBtn" type="button"><span>G</span>Continue with Google</button>
+<section id="verifyEmail" hidden>
+  <p class="help">Open the link in your inbox. Check spam if needed, then return here.</p>
+  <button class="primary" type="button" id="checkEmail">I verified my email</button>
+  <button class="forgot" type="button" id="resendEmail">Send verification email</button>
+</section>
+<div id="otherLogin">
+  <div class="divider">OR</div>
+  <button class="google" id="googleBtn" type="button"><span>G</span>Continue with Google</button>
+  <div class="switch" id="switchText"><span id="switchLabel">New to Navya Medico?</span> <button type="button" id="switchLink">Create account</button></div>
+</div>
 <div id="message" class="message" role="status" aria-live="polite"></div>
-<div class="switch" id="switchText">Don't have an account? <a href="#" id="switchLink">Create one</a></div>
+<button type="button" class="primary" id="retryAccount" hidden>Check account again</button>
+<button class="forgot" type="button" id="exitSession" hidden>Sign out and switch account</button>
 <a class="back" href="wholesale-access.html">Wholesale enquiries &amp; approved login</a>
 <a class="back" href="index.html">← Back to Navya Medico</a>
 </div>
 <script>
 const firebaseConfig={apiKey:"AIzaSyCIU2hoNW-WgsiOsFQTOtUSwgHoeb2NqrM",authDomain:"navya-medico.firebaseapp.com",projectId:"navya-medico",storageBucket:"navya-medico.firebasestorage.app",messagingSenderId:"168152319649",appId:"1:168152319649:web:79d3c8283d7ef48f5f52e0",measurementId:"G-LCEM6V9G76"};
-firebase.initializeApp(firebaseConfig);const auth=firebase.auth();const provider=new firebase.auth.GoogleAuthProvider();
-const destination=location.search==='?next=wholesale'?'wholesale-access.html':location.search==='?next=retail'?'retail.html':'dashboard.html';let mode='login';
-const $=id=>document.getElementById(id);function msg(text,type='error'){$('message').textContent=text;$('message').className='message '+type}
-function setMode(next){mode=next;const signup=mode==='signup';$('password').value='';$('loginTab').classList.toggle('active',!signup);$('signupTab').classList.toggle('active',signup);$('title').textContent=signup?'Create your account':'Welcome back';$('subtitle').textContent=signup?'Create a retail account. Wholesale requires shop approval.':'Use your Navya Medico password or continue with Google.';$('submitBtn').textContent=signup?'Create account':'Login';$('password').autocomplete=signup?'new-password':'current-password';$('forgotBtn').classList.toggle('hidden',signup);$('switchText').innerHTML=signup?'Already have an account? <a href="#" id="switchLink">Login</a>':'Don\'t have an account? <a href="#" id="switchLink">Create one</a>';$('switchLink').onclick=e=>{e.preventDefault();if(!busy)setMode(signup?'login':'signup')};msg('','')}
-let busy=false;
-function setBusy(value){busy=value;for(const id of ['loginTab','signupTab','submitBtn','googleBtn','forgotBtn']) $(id).disabled=value;}
-const neutralReset='If an account exists for this email, check its inbox for a reset link.';
-$('loginTab').onclick=()=>{if(!busy)setMode('login')};$('signupTab').onclick=()=>{if(!busy)setMode('signup')};
-$('authForm').addEventListener('submit',async e=>{
- e.preventDefault();if(busy)return;msg('');const email=$('email').value.trim(),password=$('password').value;const signup=mode==='signup';setBusy(true);
- try{if(signup)await auth.createUserWithEmailAndPassword(email,password);else await auth.signInWithEmailAndPassword(email,password)}
- catch(err){msg(err.code==='auth/network-request-failed'?'Connection failed. Try again.':signup?'Unable to create account. Try signing in or resetting your password.':'Unable to sign in. Check your details or reset your password.')}
- finally{$('password').value='';setBusy(false)}
-});
-$('googleBtn').onclick=async()=>{if(busy)return;msg('');setBusy(true);try{await auth.signInWithPopup(provider)}catch(err){msg('Google sign-in did not complete. Please try again.')}finally{setBusy(false)}};
-$('forgotBtn').onclick=async()=>{if(busy)return;const email=$('email').value.trim();if(!email||!$('email').checkValidity()){msg('Please enter a valid email first.');return}setBusy(true);try{await auth.sendPasswordResetEmail(email);msg(neutralReset,'success')}catch(err){if(err.code==='auth/user-not-found')msg(neutralReset,'success');else msg('Could not request reset. Please try again later.')}finally{setBusy(false)}};
-setMode('login');setBusy(false);
-auth.onAuthStateChanged(user=>{if(user)location.replace(destination)},()=>{msg('Authentication is unavailable. Reload to try again.');setBusy(true)});
+firebase.initializeApp(firebaseConfig);
 </script>
-</body></html>
+<script src="login.js"></script>
+</body>
+</html>

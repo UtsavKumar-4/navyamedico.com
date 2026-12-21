@@ -8,123 +8,122 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,500&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<meta name="description" content="Order medicines and everyday health essentials from Navya Medico, Kanti. Pharmacies and clinics can request a wholesale account.">
+<meta name="theme-color" content="#133e32">
 <style>
-  :root{
-    --pine:#16342A; --pine-light:#2B5940; --paper:#F6F5EF; --amber:#D98A2B; --amber-deep:#B56E1B;
-    --ink:#1C1E1B; --ink-soft:#4A4D46; --foil:#E1E7DD; --foil-line:#C9D4C4; --white:#FFFDF9;
-  }
-  *{margin:0;padding:0;box-sizing:border-box;}
-  body{background:var(--paper);color:var(--ink);font-family:'Inter',sans-serif;line-height:1.6;min-height:100vh;display:flex;flex-direction:column;}
-  h1,h2{font-family:'Fraunces',serif;font-weight:600;color:var(--pine);}
-  a{color:inherit;text-decoration:none;}
-
-  header{padding:22px 24px 0;text-align:center;position:relative;}
-  .brand{display:inline-flex;align-items:center;gap:10px;}
-  .login-link{position:absolute;right:24px;top:24px;background:var(--pine);color:#fff;padding:10px 17px;border-radius:100px;font-size:13px;font-weight:600;}
-  .login-link:hover{background:var(--pine-light);}
-  .rx-mark{width:40px;height:40px;border-radius:50%;background:var(--pine);color:#fff;display:flex;align-items:center;justify-content:center;font-family:'Fraunces',serif;font-weight:700;font-size:19px;}
-  .brand-text{text-align:left;line-height:1.15;}
-  .brand-text .name{font-family:'Fraunces',serif;font-weight:700;font-size:20px;color:var(--pine);display:block;}
-  .brand-text .sub{font-size:11px;letter-spacing:0.07em;text-transform:uppercase;color:var(--ink-soft);}
-
-  main{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:40px 20px;}
-  .lead h1{font-size:clamp(28px,4vw,40px);text-align:center;margin-bottom:10px;}
-  .lead p{text-align:center;color:var(--ink-soft);font-size:15px;max-width:480px;margin:0 auto 40px;}
-
-  .choice-grid{display:grid;grid-template-columns:1fr 1fr;gap:22px;max-width:760px;width:100%;}
-  .choice-card{
-    background:var(--white);border:1px solid var(--foil-line);border-radius:18px;padding:32px 26px;
-    text-align:center;transition:transform .15s, box-shadow .15s, border-color .15s;
-  }
-  .choice-card:hover{transform:translateY(-4px);box-shadow:0 20px 36px -20px rgba(22,52,42,0.35);border-color:var(--pine-light);}
-  .choice-card .ci{font-size:38px;margin-bottom:14px;display:block;}
-  .choice-card h2{font-size:20px;margin-bottom:8px;}
-  .choice-card p{font-size:13.5px;color:var(--ink-soft);margin-bottom:20px;min-height:40px;}
-  .choice-card .go-btn{
-    display:inline-flex;align-items:center;gap:8px;background:var(--pine);color:#fff;padding:11px 22px;
-    border-radius:100px;font-weight:600;font-size:13.5px;transition:background .15s;
-  }
-  .choice-card.wholesale .go-btn{background:var(--amber);}
-  .choice-card:hover .go-btn{background:var(--pine-light);}
-  .choice-card.wholesale:hover .go-btn{background:var(--amber-deep);}
-  .choice-card .tag{
-    display:inline-block;font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:var(--pine-light);
-    background:var(--foil);border-radius:100px;padding:3px 10px;margin-bottom:14px;
-  }
-  .choice-card.wholesale .tag{color:var(--amber-deep);background:#FBF1E2;}
-
-  footer{text-align:center;padding:24px 20px 30px;font-size:12.5px;color:var(--ink-soft);}
-  footer a{text-decoration:underline;}
-  footer .contact-line{margin-top:6px;}
-
-  @media (max-width:620px){
-    .login-link{position:static;display:inline-block;margin-bottom:16px;}
-    .choice-grid{grid-template-columns:1fr;}
-  }
+:root{--pine:#133e32;--paper:#f8f7ef;--muted:#465c51;--line:#d5dbcc;--amber:#a85019}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--pine);font:16px/1.6 Inter,Arial,sans-serif}
+h1,h2,p{margin:0}h1,h2,.brand b{font-family:Fraunces,Georgia,serif;font-weight:600}
+a{color:inherit;text-underline-offset:4px}a:hover{text-decoration:underline}
+button{font:inherit;cursor:pointer}
+a:focus-visible,button:focus-visible{outline:3px solid #ce7629;outline-offset:4px}
+.wrap{width:min(1152px,90%);margin:auto}
+header{border-bottom:1px solid var(--line)}
+nav,.brand,.actions,.user-menu,footer,.trade,.call{display:flex;align-items:center;gap:18px}
+nav{min-height:94px;justify-content:space-between;font-size:14px}
+.brand,.call,.login-link,.dashBtn,.action{text-decoration:none}
+.brand{gap:12px;line-height:1.2}
+.brand b{display:block;font-size:26px;letter-spacing:-.8px}
+.brand small{color:var(--muted);font-size:12px}
+.brand-mark{width:46px;aspect-ratio:1;display:grid;place-items:center;border-radius:50%;background:var(--pine);font:700 25px Georgia,serif;color:var(--paper)}
+.call{margin-left:auto;gap:9px;font-weight:600}
+.user-menu{gap:10px;flex-wrap:wrap}
+#homeAccountName{max-width:140px;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+.login-link,.dashBtn,.user-menu button{display:inline-block;border-radius:30px;font-weight:600;padding:10px 19px;background:transparent;color:var(--pine);border:1px solid #809687}
+.user-menu button{font-size:13px;border:0;padding:6px}
+.hero{display:grid;grid-template-columns:1.1fr 1fr;align-items:center;gap:3.5%;padding:52px 0 48px}
+.intro{min-width:0}
+.eyebrow{text-transform:uppercase;letter-spacing:.17em;color:var(--amber);font-size:12px;font-weight:700;display:flex;align-items:center;gap:12px}
+.eyebrow::before{content:"";width:30px;height:2px;background:currentColor}
+h1{font-size:clamp(52px,5.7vw,81px);letter-spacing:-.05em;line-height:1.04;margin:19px 0 20px}
+h1 em{color:var(--amber);font-weight:500}
+.intro p{color:var(--muted);max-width:450px;font-size:clamp(16px,1.3vw,19px)}
+.hero img{width:100%;height:auto}
+.actions{margin-top:30px;gap:24px;font-size:15px;font-weight:600}
+.action{display:inline-flex;align-items:center;justify-content:center;gap:18px;padding:15px 24px;background:var(--pine);color:#fff;border-radius:32px;font-weight:600;white-space:nowrap}
+.action:hover{background:#235b47;text-decoration:none}
+.trade{border-radius:22px;background:var(--pine);color:var(--paper);padding:34px 40px;gap:25px}
+.trade svg{color:#f1c780;flex-shrink:0}
+h2{font-size:clamp(24px,2.4vw,34px);letter-spacing:-.03em;line-height:1.2}
+.trade p{color:#d5e2d6;font-size:14px;margin-top:7px}
+.trade .action{background:#f6d395;color:#153d32;margin-left:auto;font-size:15px}
+.trade .action:hover{background:#ffe2ac}
+footer{flex-wrap:wrap;justify-content:space-between;padding:38px 0;color:var(--muted);font-size:13px}
+footer div{display:flex;gap:18px;flex-wrap:wrap}
+address{font-style:normal}
+@media(max-width:1024px){.trade{padding:26px}.trade svg{display:none}.actions{gap:16px}.hero{gap:10px}.call{display:none}}
+@media(max-width:780px){
+ nav{min-height:78px;gap:8px;flex-wrap:wrap;padding:14px 0}.brand{gap:8px}.brand b{font-size:21px}.brand small{font-size:10px}
+ .brand-mark{width:36px;font-size:20px}.login-link,.dashBtn{font-size:13px;padding:8px 12px}
+ #homeAccountName{display:none}.user-menu{gap:5px}
+ .hero{grid-template-columns:minmax(0,1fr);text-align:center;padding:38px 0 14px;gap:24px}
+ .intro p{margin:auto;font-size:16px}.actions,.eyebrow{justify-content:center}.eyebrow::before{display:none}
+ h1{font-size:clamp(40px,10.8vw,62px);margin:14px auto;max-width:520px}
+ .hero img{max-width:375px;margin:auto}
+ .trade{flex-direction:column;align-items:flex-start;gap:18px;border-radius:16px}.trade .action{margin:0}
+ .actions{margin-top:22px;gap:18px;font-size:14px;flex-wrap:wrap}
+ .action,.trade .action{padding:13px 19px;font-size:14px;gap:12px}
+ footer{padding:24px 0 34px;gap:12px}footer div{gap:8px 18px}
+}
+@media(max-width:420px){.wrap{width:91%}.brand small{display:none}.brand b{font-size:19px}.trade{padding:22px}.user-menu button{padding:4px}.actions{gap:15px}}
 </style>
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+<script src="shop-access.js"></script>
 </head>
 <body>
-
 <header>
-  <div id="authArea"><a href="login.html" class="login-link">Login / Sign up</a></div>
-  <div class="brand">
-    <div class="rx-mark">℞</div>
-    <div class="brand-text">
-      <span class="name">Navya Medico</span>
-      <span class="sub">Wholesale &amp; Retail Chemist</span>
-    </div>
-  </div>
+  <nav class="wrap" aria-label="Main">
+    <a class="brand" href="index.html"><span class="brand-mark" aria-hidden="true">℞</span>
+      <span><b>Navya Medico</b><small>Retail &amp; wholesale chemist</small></span></a>
+    <a class="call" href="tel:+919199857464">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 3h4l2 5-2 2a14 14 0 0 0 6 6l2-2 5 2v4q0 2-3 1A19 19 0 0 1 3 6Q2 3 4 3Z"/></svg>
+      91998 57464</a>
+    <div id="authArea"><a href="login.html" class="login-link">Login / Sign up</a></div>
+  </nav>
 </header>
-
-<main>
-  <div class="lead">
-    <h1>Who's ordering today?</h1>
-    <p>Shop for your household or request a wholesale account for your pharmacy or clinic.</p>
-  </div>
-
-  <div class="choice-grid">
-    <a href="retail.html" class="choice-card">
-      <span class="tag">MIN. ORDER ₹500</span>
-      <span class="ci">🏠</span>
-      <h2>Retail customer</h2>
-      <p>Prescription refills, everyday wellness, home delivery for your household.</p>
-      <span class="go-btn">Shop retail →</span>
-    </a>
-
-    <a href="wholesale-access.html" class="choice-card wholesale">
-      <span class="tag">APPROVAL REQUIRED</span>
-      <span class="ci">🏥</span>
-      <h2>Wholesale / bulk buyer</h2>
-      <p>Enquire first. Only businesses approved by our shop can view wholesale prices and order.</p>
-      <span class="go-btn">Enquire or sign in →</span>
-    </a>
-  </div>
+<main class="wrap">
+  <section class="hero">
+    <div class="intro">
+      <div class="eyebrow">Kanti · Muzaffarpur</div>
+      <h1>Your local<br><em>pharmacy.</em></h1>
+      <p>Order medicines and everyday essentials for your family. Pick them up at our counter or ask about home delivery.</p>
+      <div class="actions">
+        <a class="action" href="retail.html">Shop medicines <span aria-hidden="true">→</span></a>
+        <a href="retail.html#orders">My orders</a>
+      </div>
+    </div>
+    <img src="pharmacy.svg" width="560" height="430" alt="Illustration of the Navya Medico shop">
+  </section>
+  <section class="trade">
+    <svg width="55" height="55" viewBox="0 0 56 56" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
+      <path d="M5 16 28 5l23 11v25L28 52 5 41zM5 16l23 11 23-11M28 27v25M16 11l23 11v10l5-3v-9L21 9"/>
+      <path d="M15 26v11m-5-8 10 5"/>
+    </svg>
+    <div><h2>Wholesale &amp; bulk orders</h2><p>Pharmacies and clinics can request access. Approved buyers can sign in for private rates.</p></div>
+    <a class="action" href="wholesale-access.html">Wholesale portal <span aria-hidden="true">→</span></a>
+  </section>
 </main>
-
-<footer>
-  <div>Janardan Complex, Behind PHC Hospital Kanti, Kanti, Muzaffarpur, Bihar – 843109</div>
-  <div class="contact-line">📞 <a href="tel:+919199857464">91998 57464</a> · 💬 <a href="https://wa.me/919199857464">WhatsApp</a> · ✉️ <a href="mailto:navyamedico2020@gmail.com">navyamedico2020@gmail.com</a></div>
+<footer class="wrap">
+  <address><strong>Visit us</strong><br>Janardan Complex, behind PHC Hospital, Kanti, Muzaffarpur, Bihar 843109</address>
+  <div><a href="tel:+919199857464">Call shop</a><a href="https://wa.me/919199857464" rel="noopener noreferrer">WhatsApp</a><a href="mailto:navyamedico2020@gmail.com">navyamedico2020@gmail.com</a></div>
 </footer>
-
 <script>
 const firebaseConfig={apiKey:"AIzaSyCIU2hoNW-WgsiOsFQTOtUSwgHoeb2NqrM",authDomain:"navya-medico.firebaseapp.com",projectId:"navya-medico",storageBucket:"navya-medico.firebasestorage.app",messagingSenderId:"168152319649",appId:"1:168152319649:web:79d3c8283d7ef48f5f52e0",measurementId:"G-LCEM6V9G76"};
 if(!firebase.apps.length) firebase.initializeApp(firebaseConfig);
 const auth=firebase.auth();
 auth.onAuthStateChanged(user=>{
   const area=document.getElementById('authArea');
-  if(user){
+  if(ShopAccess.complete(user)){
     const name=user.displayName || user.email || 'User';
     area.innerHTML=`<div class="user-menu"><span id="homeAccountName"></span><a href="dashboard.html" class="dashBtn">Dashboard</a><button id="logoutBtn">Logout</button></div>`;
-    document.getElementById('homeAccountName').textContent = '👤 ' + name;
+    document.getElementById('homeAccountName').textContent = name;
     document.getElementById('logoutBtn').onclick=async(e)=>{e.target.disabled=true;try{await auth.signOut();location.reload();}catch(err){e.target.disabled=false;alert('Could not sign out. Please try again.');}};
   } else {
     area.innerHTML='<a href="login.html" class="login-link">Login / Sign up</a>';
   }
 });
 </script>
-<style>.dashBtn{background:#E1E7DD;color:#16342A;padding:8px 13px;border-radius:100px;text-decoration:none}.user-menu{position:absolute;right:24px;top:24px;display:flex;align-items:center;gap:10px;background:#fff;border:1px solid #d8ddd9;border-radius:100px;padding:7px 8px 7px 14px;font-size:13px;font-weight:600}.user-menu span{max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.user-menu button{border:0;background:#16342A;color:#fff;padding:8px 13px;border-radius:100px;cursor:pointer}@media(max-width:700px){.user-menu{position:static;display:flex;margin-bottom:16px;width:max-content;max-width:100%}}</style>
-<style>@media(max-width:1060px){.user-menu{position:static;margin:0 auto 18px;width:max-content;max-width:100%;gap:6px;flex-wrap:wrap;justify-content:center}.user-menu span{max-width:120px}}@media(max-width:420px){.user-menu span{max-width:72px}header{padding-inline:12px}.lead p{margin-bottom:22px}main{padding-block:22px}.choice-grid{gap:14px}.choice-card{padding:22px}}</style>
 </body>
 </html>
